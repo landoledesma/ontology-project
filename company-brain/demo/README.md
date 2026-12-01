@@ -24,7 +24,7 @@ demo/
 - **Para procesar el dataset**, usa [dataset/brumaveta-raw.zip](./dataset/brumaveta-raw.zip). Contiene **raw/** con los datos y documentos que se procesan, **manifest.json** para planificar y verificar cada carga y **expected.json** para las pruebas.
 - **Para revisar las fuentes**, consulta el [inventario](./INVENTARIO.md). La carpeta [documentos](./documentos/) contiene copias de consulta de los siete PDF que ya vienen en **raw/**.
 - **Para construir el POC**, abre el [plan en HTML](./plan-poc.html) en un navegador. Describe el orden de implementación y las pruebas de aceptación.
-- **Para definir las respuestas del analista**, consulta [preguntas.md](./preguntas.md) y el [planteamiento del Command Center](./vision-command-center.md).
+- **Para definir las respuestas del analista y revisar los casos de prueba**, consulta [preguntas.md](./preguntas.md) (14 preguntas de negocio + 6 casos de control con resultado esperado) y el [planteamiento del Command Center](./vision-command-center.md).
 
 Hay historia desde el **1 de noviembre de 2024** y dos cortes de demostración el **23 de noviembre de 2026**, a las **14:00 y 18:30 UTC**. El histórico se agrupa por mes de extracción. Los dos cortes finales representan lo disponible a cada hora. Black Friday 2026 entra como promoción planificada después del corte. Hay ventas observadas en temporadas previas y en Buen Fin 2026.
 

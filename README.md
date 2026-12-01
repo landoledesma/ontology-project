@@ -8,7 +8,7 @@ Repositorio con materiales para la prueba de concepto de Company Brain del talle
 - [Demo y dataset sintético](./company-brain/demo/README.md)
 - [Plan de implementación](./company-brain/plan-company-brain.html)
 - [Arquitectura candidata en Azure](./company-brain/arquitectura-azure/README.md)
-- [Preguntas de negocio para la demo](./company-brain/demo/preguntas.md)
+- [Preguntas de negocio y casos de prueba](./company-brain/demo/preguntas.md)
 
 ## Verificar el dataset
 
