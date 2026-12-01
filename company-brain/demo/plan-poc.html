@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Plan del POC · Company Brain · Taller Brumaveta</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #182e26;
+      --body: #344940;
+      --muted: #4b655b;
+      --paper: #fffefa;
+      --ground: #f2f5ee;
+      --line: #d1dcd0;
+      --green: #174e3a;
+      --pale: #e8f1e8;
+      --accent: #e7c781;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      background: var(--ground);
+      color: var(--body);
+      font: 1rem/1.58 system-ui, "Segoe UI", sans-serif;
+    }
+
+    a { color: var(--green); text-underline-offset: .2em; }
+    a:hover { text-decoration-thickness: .13em; }
+    :focus-visible { outline: 3px solid #796019; outline-offset: 4px; }
+
+    .skip-link {
+      position: absolute;
+      top: .5rem;
+      left: .5rem;
+      padding: .5rem 1rem;
+      background: var(--paper);
+      transform: translateY(-180%);
+    }
+
+    .skip-link:focus { transform: none; }
+    .wrap { width: min(70rem, calc(100% - 3rem)); margin-inline: auto; }
+
+    .hero {
+      padding: clamp(2.5rem, 6vw, 5rem) 0 clamp(2.6rem, 7vw, 5rem);
+      background: var(--green);
+      color: white;
+      border-bottom: .3rem solid var(--accent);
+    }
+
+    .hero a { color: white; }
+    .hero :focus-visible { outline-color: var(--accent); }
+
+    .eyebrow {
+      margin: 0 0 .75rem;
+      color: #d3ead8;
+      font-size: .78rem;
+      font-weight: 750;
+      letter-spacing: .095em;
+      text-transform: uppercase;
+    }
+
+    h1, h2, h3, p { margin-block-start: 0; }
+
+    h1 {
+      max-width: 15ch;
+      margin-bottom: 1rem;
+      color: white;
+      font: 700 clamp(2.25rem, 5.6vw, 4.6rem)/1.02 Georgia, serif;
+      letter-spacing: -.035em;
+    }
+
+    .intro { max-width: 58ch; margin-bottom: 1.75rem; font-size: 1.12rem; }
+    nav ul { display: flex; flex-wrap: wrap; gap: .55rem 1.55rem; margin: 0; padding: 0; list-style: none; }
+    nav a { display: inline-block; padding-block: .2rem; }
+
+    main > section { margin-block: clamp(2.6rem, 6vw, 4rem); scroll-margin-top: 1rem; }
+    main p, main li { max-width: 78ch; }
+
+    h2 {
+      margin-bottom: .8rem;
+      color: var(--ink);
+      font: 700 clamp(1.8rem, 3.5vw, 2.6rem)/1.15 Georgia, serif;
+    }
+
+    h3 { margin-bottom: .55rem; color: var(--ink); font-size: 1.16rem; line-height: 1.3; }
+    code { overflow-wrap: anywhere; color: var(--ink); font-size: .9em; }
+    ul { padding-inline-start: 1.3rem; }
+    li + li { margin-top: .35rem; }
+    nav li + li { margin-top: 0; }
+    .lead { color: var(--muted); }
+
+    .inputs, .roadmap, .checks {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: .85rem;
+    }
+
+    .panel, .case {
+      padding: 1.25rem 1.35rem;
+      border: 1px solid var(--line);
+      background: var(--paper);
+      border-radius: .65rem;
+    }
+
+    .panel p:last-child, .case p:last-child, .panel ul:last-child { margin-bottom: 0; }
+    .roadmap { margin: 1.15rem 0 0; padding: 0; list-style: none; }
+    .roadmap li { margin: 0; max-width: none; }
+    .done {
+      margin-bottom: 0;
+      padding-top: .65rem;
+      border-top: 1px solid var(--line);
+    }
+
+    .sequence, .callout {
+      background: var(--pale);
+      border-left: 4px solid var(--green);
+      padding: .9rem 1.18rem;
+      margin: 1.2rem 0 0;
+    }
+
+    .sequence p, .callout p { margin: 0; }
+    .cases { display: grid; gap: .75rem; margin-top: 1.15rem; }
+    .case p { margin-bottom: .6rem; }
+    .maintainer { max-width: 75ch; }
+    footer { padding: 1.55rem 0 2.7rem; border-top: 1px solid var(--line); }
+
+    @media (max-width: 40rem) {
+      .wrap { width: calc(100% - 2rem); }
+      .inputs, .roadmap, .checks { grid-template-columns: 1fr; }
+      .panel, .case { padding: 1rem; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+    }
+
+    @media print {
+      @page { margin: 15mm; }
+      html, body { background: white; color: black; }
+      body { font-size: 10.5pt; }
+      .wrap { width: 100%; }
+      .hero { padding: 0 0 1rem; color: black; background: white; border-color: #555; }
+      .hero h1 { max-width: none; color: black; font-size: 28pt; }
+      .eyebrow { color: #444; }
+      nav, .skip-link { display: none; }
+      main > section { margin-block: 1.35rem; }
+      h2, h3 { break-after: avoid; }
+      .panel, .case, .callout, .sequence { break-inside: avoid; }
+      a, .hero a { color: black; }
+      footer { padding: 1rem 0 0; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#contenido">Ir al contenido</a>
+  <header class="hero">
+    <div class="wrap">
+      <p class="eyebrow">Company Brain · Taller Brumaveta</p>
+      <h1>Plan del POC</h1>
+      <p class="intro">¿Cómo cambia la cobertura de una promoción cuando se retrasa la reposición? Compras recibe la primera respuesta, con cifras y fuentes por corte. Después se amplía el analista a margen y caja.</p>
+      <nav aria-label="Contenido del plan">
+        <ul>
+          <li><a href="#insumos">Insumos</a></li>
+          <li><a href="#etapas">Etapas</a></li>
+          <li><a href="#casos">Casos de prueba</a></li>
+          <li><a href="#salida">Criterios de salida</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="contenido" class="wrap" tabindex="-1">
+    <section id="insumos" aria-labelledby="insumos-titulo">
+      <h2 id="insumos-titulo">Qué procesar</h2>
+      <p class="lead">El ejercicio usa el dataset sintético de Brumaveta para una tienda Shopify y dos marketplaces de Amazon. Los cortes de referencia son el 23 de noviembre de 2026 a las 14:00 y 18:30 UTC. Ambos se pueden reproducir con el mismo paquete histórico.</p>
+      <div class="inputs">
+        <article class="panel">
+          <h3>Entrada de la aplicación</h3>
+          <p>Verificar el ZIP completo con <code>herramientas/verify_dataset.py</code> y extraerlo en una carpeta local. Usar <code>manifest.json</code> para seleccionar las rutas de <code>raw/</code> que necesita cada caso, su SHA-256 y su fecha de extracción.</p>
+          <p><a href="dataset/brumaveta-raw.zip">Abrir el dataset</a> · <a href="INVENTARIO.md">Ver el inventario de fuentes</a></p>
+        </article>
+        <article class="panel">
+          <h3>Entrada de la evaluación</h3>
+          <p>Reservar <code>expected.json</code> y los planes que muestran respuestas para el evaluador. Las copias en <code>documentos/</code> sirven para revisión manual. La evidencia que cita la aplicación procede de los PDF registrados en el manifiesto.</p>
+          <p><a href="README.md">Consultar la guía de carga</a></p>
+        </article>
+      </div>
+      <div class="sequence">
+        <p><strong>Recorrido de Compras</strong> · Archivos en bucket local o Azurite (Bronze) → preparación en Parquet por corte con DuckDB y dbt-duckdb (Silver) → métricas Parquet y vistas SQL en DuckDB (Gold) → ontología/linaje en PostgreSQL y grafo con evidencia → ficha de lectura.</p>
+      </div>
+    </section>
+
+    <section id="etapas" aria-labelledby="etapas-titulo">
+      <h2 id="etapas-titulo">Orden de implementación</h2>
+      <p class="lead">Completar estas seis etapas en local (o Docker con Azurite, DuckDB y PostgreSQL) para <code>V-001</code>, el inventario compartido <code>FBA-US</code> y la orden <code>PO-DEMO-20261116</code>. Compras debe poder abrir la fuente de cada dato y reproducir lo que sabía a las dos horas.</p>
+      <ol class="roadmap">
+        <li class="panel">
+          <h3>1. Leer los archivos de Compras</h3>
+          <p>Seleccionar catálogo y rutas, inventario FBA, movimientos y reservas, despachos FBA de ambos mercados, promociones, revisiones de la orden y <code>supplier_eta_update.pdf</code>. Procesar los lotes en orden de extracción.</p>
+          <p>El contrato propuesto <code>read_raw(path) → bytes</code> recibe una ruta relativa de <code>raw/</code> incluida en el manifiesto. El lector local resuelve esa ruta bajo la raíz configurada (o en el contenedor Blob de Azurite/Azure) y entrega los bytes originales. Puede reutilizar <code>Bucket.read</code> del verificador.</p>
+          <p class="done"><strong>Cierre.</strong> Comprobar los bytes contra el SHA-256 registrado antes de procesarlos. Si falta el archivo o difiere su hash, registrar la ruta y detener la publicación del lote.</p>
+        </li>
+        <li class="panel">
+          <h3>2. Preparar registros con linaje</h3>
+          <p>Leer cada CSV y TSV según su contrato con Python y dlt/DuckDB. Al escribir la capa preparada en Parquet sobre el bucket (y registrar el lote en PostgreSQL), conservar el ID de origen, la cuenta, el archivo, el hash y el número de fila. Para el aviso, guardar referencia, página y pasaje. Registrar los rechazos con su causa.</p>
+          <p class="done"><strong>Cierre.</strong> Las filas aceptadas y rechazadas cuadran con el conteo del archivo. Una fila de la orden y la página del aviso se localizan en sus originales.</p>
+        </li>
+        <li class="panel">
+          <h3>3. Reconstruir cada corte en Silver</h3>
+          <p>Con <code>dbt-duckdb</code> sobre el bucket, resolver los alias a <code>variant_id</code> y las rutas al grupo físico <code>FBA-US</code>. Conservar versiones de la orden y de sus fechas de llegada en Parquet particionado por corte. Para cada corte, filtrar por fecha de extracción y de conocimiento antes de elegir la revisión vigente. La fecha efectiva determina el periodo del evento.</p>
+          <p class="done"><strong>Cierre.</strong> Cada corte devuelve una revisión de la orden y un saldo por variante y grupo físico. Repetir el delta conserva las mismas claves y saldos.</p>
+        </li>
+        <li class="panel">
+          <h3>4. Conciliar y publicar las métricas</h3>
+          <p>Contrastar los movimientos y reservas con la instantánea de FBA en <code>dbt-duckdb</code>. Publicar como Parquet versionado en el bucket (y consultar con DuckDB mediante vistas SQL versionadas) la disponibilidad y cobertura que usará el analista. La disponibilidad resta las reservas al stock físico. La cobertura divide las unidades vendibles entre los despachos diarios medios de ambos mercados en los siete días UTC completos previos.</p>
+          <p class="done"><strong>Cierre.</strong> Las vistas devuelven unidades, días y corte. Las 120 unidades de la compra abierta solo afectan la proyección. Con cero despachos, reportar «sin ritmo observable».</p>
+        </li>
+        <li class="panel">
+          <h3>5. Vincular la revisión con su evidencia</h3>
+          <p>Definir la orden, su revisión, la variante y la promoción en <code>ontologia.ttl</code>. Enlazar cada revisión con su fuente mediante PROV-O, registrar la versión publicada en PostgreSQL y generar con RDFLib un grafo nombrado por corte en TriG. Vincular el aviso por <code>document_ref</code> cuando ya esté disponible.</p>
+          <p class="done"><strong>Cierre.</strong> Validar cada grafo con pySHACL y <code>restricciones.ttl</code>. Una revisión sin evidencia o con dos fechas previstas impide publicarlo. SPARQL devuelve la misma fecha que DuckDB en cada corte.</p>
+        </li>
+        <li class="panel">
+          <h3>6. Entregar las dos fichas a Compras</h3>
+          <p>El analista solicita métricas SQL en DuckDB (sobre los Parquet publicados) y relaciones SPARQL mediante consultas de lectura parametrizadas por variante y corte. El modelo redacta la conclusión con los valores devueltos, el supuesto de demanda, la fecha de extracción y las referencias de fila o página.</p>
+          <p class="done"><strong>Cierre.</strong> Reconstruir desde cero, repetir el delta y comparar las dos fichas con el primer caso de prueba. Compras abre las citas de cada corte y aprueba el recorrido antes de incorporar otras fuentes.</p>
+        </li>
+      </ol>
+      <div class="callout">
+        <p><strong>Después de la aceptación de Compras.</strong> Ampliar las mismas etapas a Shopify, las finanzas de Amazon, QuickBooks, publicidad y logística. Leer JSON por ruta y JSONL por línea. Conservar versiones de pedidos, recepciones, facturas y pagos en Parquet. Con Finanzas, conciliar por folio y fijar las vistas DuckDB de contribución y caja con moneda de origen, FX del evento y totales en centavos de USD. Marketing comprueba el gasto por campaña y día. Validar los cinco casos adicionales antes de la demo completa.</p>
+      </div>
+    </section>
+
+    <section id="casos" aria-labelledby="casos-titulo">
+      <h2 id="casos-titulo">Casos de prueba</h2>
+      <p class="lead">Estas son respuestas de control para la evaluación. El analista debe obtenerlas de los datos cargados y mostrar el corte usado.</p>
+      <div class="cases">
+        <article class="case">
+          <h3>Aceptación de Compras · Disponibilidad para una promoción</h3>
+          <p><strong>Pregunta.</strong> ¿Qué cambió para la variante V-001 entre el primer y el segundo corte?</p>
+          <p><strong>14:00 UTC.</strong> Las 141 unidades físicas menos 2 reservadas dejan 139 vendibles. Con 47 unidades despachadas del 16 al 22 de noviembre, la cobertura es de 20.70 días. La orden prevé 120 unidades para el 27 de noviembre, cuando empieza la promoción <code>BF-2026-AMAZON</code>.</p>
+          <p><strong>18:30 UTC.</strong> Quedan 137 vendibles (141 físicas menos 4 reservadas) y la llegada pasa al 3 de diciembre. Los 20.40 días de cobertura alcanzan hasta la nueva fecha al ritmo observado. Compras debe valorar cuánto aceleraría los despachos la promoción. Citar la revisión de la orden y la página 1 de <code>supplier_eta_update.pdf</code>. El aviso se conoció a las 16:00 y solo puede aparecer en esta segunda ficha.</p>
+        </article>
+        <article class="case">
+          <h3>Reembolso conocido después del primer corte</h3>
+          <p><strong>Pregunta.</strong> ¿En qué corte se puede incluir el reembolso Shopify <code>81000004668</code> del pedido <code>61000044156</code>?</p>
+          <p><strong>Resultado.</strong> Fue efectivo el 22 de noviembre a las 16:00 UTC y se conoció el día 23 a las 16:15 UTC. Aparece una sola vez en el corte de las 18:30. La ficha de las 14:00 conserva su resultado original después de recargar el delta.</p>
+        </article>
+        <article class="case">
+          <h3>Contribución en Buen Fin</h3>
+          <p><strong>Pregunta.</strong> ¿Qué cambió en la contribución de México entre Buen Fin 2025 y 2026?</p>
+          <p><strong>Resultado.</strong> Al comparar los pedidos pagados del 13 al 17 de noviembre y las devoluciones conocidas hasta el 23 de noviembre a las 18:30 UTC de cada año, la contribución después de publicidad y recargos agregados pasa de USD 22,971.34 a USD 19,214.54. Reconstruir la ventana de 2025 con el historial mensual cargado para la demo y las fechas de cada evento. Mostrar el desglose de <code>SHOP-MX</code> y <code>AMZ-MX-REMOTE</code> antes de costos agregados y el efecto del recargo por separado.</p>
+        </article>
+        <article class="case">
+          <h3>Vencimiento antes de una liquidación</h3>
+          <p><strong>Pregunta.</strong> ¿Puede la próxima liquidación estimada de Amazon México cubrir el recargo de logística a tiempo?</p>
+          <p><strong>Resultado.</strong> El recargo de USD 1,824 vence el 25 de noviembre y la próxima liquidación se estima para el 27. Para evaluar si hay caja suficiente hacen falta el saldo disponible y los demás cobros y pagos del periodo.</p>
+        </article>
+        <article class="case">
+          <h3>Dos facturas con el mismo importe</h3>
+          <p><strong>Pregunta.</strong> ¿Por qué hay dos facturas por USD 937.20 y cuál queda pendiente en cada corte?</p>
+          <p><strong>Resultado.</strong> <code>PO-00663</code> tiene dos recepciones de 66 unidades en <code>3PL-US</code>, <code>R-00706</code> y <code>R-00712</code>. La segunda está pendiente en el primer corte y pagada en el segundo. Citar cada factura, la remisión y el pago correspondiente.</p>
+        </article>
+        <article class="case">
+          <h3>Publicidad y devoluciones</h3>
+          <p><strong>Pregunta.</strong> ¿Cómo se reconstruye el importe de Meta y qué representan los cargos de devolución?</p>
+          <p><strong>Resultado.</strong> Conciliar USD 3,371.14 de <code>META-2026-11</code> con el gasto de USD y MXN convertido por campaña y día. Vincular los dos fletes de USD 7.35 con sus pedidos Shopify. El reembolso al cliente y la reincorporación a inventario se consultan como eventos propios.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="salida" aria-labelledby="salida-titulo">
+      <h2 id="salida-titulo">Criterios para darlo por listo</h2>
+      <div class="checks">
+        <article class="panel">
+          <h3>Integridad y evidencia</h3>
+          <ul>
+            <li>Compras aprobó las dos fichas del primer caso. Finanzas y Marketing revisaron los controles de su ámbito. Los seis casos coinciden con el control en cifras, fechas y unidades.</li>
+            <li>La repetición desde cero reproduce el resultado y la recarga no duplica filas.</li>
+            <li>El aviso, el reembolso tardío y el recargo aparecen a partir de su fecha de disponibilidad.</li>
+            <li>Cada afirmación se puede revisar en los registros, con página cuando cita un PDF.</li>
+          </ul>
+        </article>
+        <article class="panel">
+          <h3>Decisión después de la demo</h3>
+          <ul>
+            <li>Medir cuánto tarda un analista en contestar las mismas preguntas manualmente y con el POC, en minutos por caso y usando el mismo corte.</li>
+            <li>El responsable del POC revisa el resultado al cerrar el ensayo. El efecto observado en esta etapa es precisión y tiempo con datos sintéticos.</li>
+            <li>Priorizar un piloto con datos reales a partir de la decisión que muestre mayor utilidad. Ese piloto requiere una línea base y un responsable acordados con la marca.</li>
+          </ul>
+        </article>
+      </div>
+      <div class="callout">
+        <p><strong>Paso a un cliente real.</strong> La demo usa archivos sintéticos locales y herramientas de lectura. Antes de ingerir datos de una marca, acordar el KPI y los permisos, clasificar los datos personales y probar su aislamiento entre Bronze y Silver. El piloto contempla Blob por cliente, conectores incrementales, monitoreo y controles de acceso y auditoría del agente. <a href="../arquitectura-azure/README.md">Ver el plan de producción en Azure</a>.</p>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <div class="wrap">
+      <p class="maintainer">Paquete de trabajo de Company Brain para Taller Brumaveta. <a href="README.md">Volver al README del dataset</a>.</p>
+    </div>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Entornos y configuración local
+.venv/
+venv/
+env/
+ENV/
+.env
+.env.*
+!.env.example
+
+# Archivos locales y del sistema
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Artefactos de compilación
+build/
+dist/
+
+# Extracción local del dataset de la demo
+/company-brain/demo/bucket-local/
