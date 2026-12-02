@@ -1,6 +1,6 @@
 # Planteamiento del CEO Command Center
 
-Este documento conserva el planteamiento compartido durante el diseño del POC. El dataset implementado refleja las decisiones posteriores de la conversación. La operación usa una sola tienda Shopify, un 3PL en Estados Unidos y un inventario FBA en Estados Unidos compartido por Amazon.com y Amazon.com.mx. El paquete publicado contiene 44,577 pedidos, 67,865 líneas y 656,748 registros raw. El alcance de los PDF y los formatos actuales está descrito en el [inventario](./INVENTARIO.md).
+Este documento conserva el planteamiento compartido durante el diseño del POC. El dataset implementado refleja las decisiones posteriores de la conversación. La operación usa una sola tienda Shopify, un 3PL en Estados Unidos y un inventario FBA en Estados Unidos compartido por Amazon.com y Amazon.com.mx. El paquete publicado contiene 44,577 pedidos, 67,865 líneas y 656,755 registros raw (incluidas políticas operativas, 3 correos operativos de proveedor/3PL y 188 tickets de soporte para consulta en solo lectura). El alcance de los PDF y los formatos actuales está descrito en el [inventario](./INVENTARIO.md).
 
 Las diez preguntas originales se complementan con las preguntas transfronterizas y de conciliación en [preguntas.md](./preguntas.md). El [plan del POC](./plan-poc.html) describe las etapas y pruebas previstas.
 

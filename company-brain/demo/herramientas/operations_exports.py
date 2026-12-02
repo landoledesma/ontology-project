@@ -103,8 +103,10 @@ def targets():
 
 def support_events(world):
     orders = {order["id"]: order for order in world["orders"]}
-    sample = (refund for i, refund in enumerate(world["refunds"]) if i % 17 == 0
-              and orders[refund["order_id"]]["channel"] == "shopify")
+    featured_refunds = {"gid://shopify/Refund/81000004472", world["demo_refund_id"]}
+    sample = (refund for i, refund in enumerate(world["refunds"])
+              if orders[refund["order_id"]]["channel"] == "shopify"
+              and (i % 17 == 0 or refund["id"] in featured_refunds))
     descriptions = {
         "size_fit": "La talla no coincidió con el ajuste esperado.",
         "not_as_expected": "El acabado recibido se veía distinto al esperado.",
@@ -224,6 +226,46 @@ def export_operations(world, writer, *, include_reference_documents):
                     "# Política comercial simulada\n\nPiso de contribución unitaria del escenario base: 24 %. "
                     "Comparar costos por ruta y reportar publicidad agregada por separado.\n",
                     contract="Synthetic promotion policy memo")
+    writer.document("operations", "documents", "global", before, "return_and_refund_policy",
+                    "# Política de devoluciones y reembolsos\n\n"
+                    "- **Ventana estándar:** 30 días naturales a partir de la fecha de entrega registrada por paquetería (`delivered_at`).\n"
+                    "- **Flete de retorno (`USD 7.35` en Shopify / `3PL-US`):**\n"
+                    "  - **Absorbido por Taller Brumaveta:** únicamente en devoluciones por daño al recibir (`damaged`) o entrega fuera del SLA prometido (`late_delivery` verificable contra `shipping_sla_policy.md`).\n"
+                    "  - **A cargo del comprador o sujeto a aprobación comercial:** devoluciones por cambio de opinión (`changed_mind`), talla/ajuste sin defecto (`size_fit`) y cuentas mayoristas/revendedores (`reseller-approved`), salvo excepción autorizada por Operaciones.\n"
+                    "- **Disposición física (`restockType`):** las piezas reportadas como `damaged` se registran obligatoriamente como `NO_RESTOCK` (no reingresan a inventario vendible); las piezas devueltas íntegras pasan inspección en `3PL-US` y generan movimiento `sellable_return`.\n"
+                    "- **Alcance de consulta (Soporte):** esta misma política gobierna la verificación de elegibilidad de devoluciones y reembolsos en consultas de atención al cliente.\n",
+                    contract="Synthetic return and refund policy memo")
+    writer.document("operations", "documents", "global", before, "shipping_sla_policy",
+                    "# Política de SLA de envíos y entregas\n\n"
+                    "- **Ventanas comprometidas de tránsito desde despacho (`shipped_at` a `delivered_at`):**\n"
+                    "  - `SHOP-US` (`3PL-US`, doméstico): 2 a 6 días naturales.\n"
+                    "  - `SHOP-MX` (`3PL-US`, transfronterizo): 4 a 8 días naturales estándar (hasta 10 días naturales en temporadas pico notificadas por el 3PL).\n"
+                    "  - `AMZ-US` y `AMZ-MX-REMOTE` (`FBA-US`): 2 a 6 días naturales según calendario FBA.\n"
+                    "- **Cargos de importación en México:** corren a cargo del comprador (`charged_to = buyer`) y no forman parte de la contribución del vendedor ni son reembolsables por Brumaveta salvo error de despacho.\n"
+                    "- **Criterio de `late_delivery`:** una devolución con motivo `late_delivery` solo justifica absorción automática de flete de retorno cuando el tránsito observado supera la ventana comprometida de la ruta.\n",
+                    contract="Synthetic shipping SLA policy memo")
+    writer.document("operations", "documents", "global", after, "email_supplier_v001_batch_terms",
+                    "# Correo operativo · Proveedor `SUP-FILO`\n\n"
+                    "- **De:** operaciones@sup-filo.example\n"
+                    "- **Para:** compras@tallerbrumaveta.example\n"
+                    "- **Fecha (`known_at`):** 2026-11-23T16:00:00Z\n"
+                    "- **Asunto:** Reprogramación `PO-DEMO-20261116` (`V-001`) y condiciones de lote diciembre\n"
+                    "- **Referencia:** `PO-DEMO-20261116` · `V-001` (`FBA-US`)\n\n"
+                    "Confirmamos el ajuste de llegada de las 120 unidades de `V-001` (*Pulsera Órbita*) del 27 de noviembre al 3 de diciembre de 2026, "
+                    "respaldado en `supplier_eta_update.pdf`. Adicionalmente, para el próximo pedido de reposición de `V-001` en diciembre, "
+                    "el lote mínimo (MOQ) sube de 120 a **150 unidades** con un ajuste proyectado de **+4 %** en costo unitario por recargo de talleres en cierre de año.\n",
+                    contract="Synthetic operational supplier email linked to PO-DEMO-20261116")
+    writer.document("operations", "documents", "global", after, "email_3pl_peak_surcharge_sla",
+                    "# Correo operativo · 3PL `SUP-3PL-US`\n\n"
+                    "- **De:** facturacion-ops@sup-3pl-us.example\n"
+                    "- **Para:** finanzas@tallerbrumaveta.example; soporte@tallerbrumaveta.example\n"
+                    "- **Fecha (`known_at`):** 2026-11-23T16:30:00Z\n"
+                    "- **Asunto:** Recargo agregado Buen Fin `SHOP-MX` (`CARRIER-PEAK-DEMO`) y aviso de tránsito\n"
+                    "- **Referencia:** `CARRIER-PEAK-DEMO` · `BILL-01608` · `SHOP-MX`\n\n"
+                    "Adjuntamos `carrier_invoice.pdf` por el recargo agregado de temporada pico de **USD 1,824.00** correspondiente a la ruta `SHOP-MX` "
+                    "del 13 al 17 de noviembre de 2026 (vencimiento 25 de noviembre). Por saturación aduanal en frontera durante el pico, los envíos `SHOP-MX` "
+                    "pueden extenderse hasta el techo temporal de **10 días naturales** contemplado en `shipping_sla_policy.md`; compartir con Soporte para consultas de clientes.\n",
+                    contract="Synthetic operational 3PL email linked to CARRIER-PEAK-DEMO and SHOP-MX SLA")
     writer.pdf("operations", "documents", "global", after, "supplier_eta_update",
                reference=HERO_PO, known_at="2026-11-23T16:00:00Z",
                contract="Synthetic supplier ETA notice linked by purchase-order reference")
@@ -232,6 +274,17 @@ def export_operations(world, writer, *, include_reference_documents):
                contract="Synthetic carrier invoice linked to the route-level surcharge and the QuickBooks bill reference")
     if include_reference_documents:
         export_reference_documents(world, writer)
+        writer.document("operations", "documents", "global", after, "email_3pl_return_inspection_delta",
+                        "# Correo operativo · Inspección de devoluciones `3PL-US`\n\n"
+                        "- **De:** devoluciones@sup-3pl-us.example\n"
+                        "- **Para:** finanzas@tallerbrumaveta.example; soporte@tallerbrumaveta.example\n"
+                        "- **Fecha (`known_at`):** 2026-11-23T16:28:04Z\n"
+                        "- **Asunto:** Dictamen físico del lote `CARRIER-2026-11-23-DELTA` (`61000044156` y `61000042265`)\n"
+                        "- **Referencia:** `CARRIER-2026-11-23-DELTA` · `BILL-01507`\n\n"
+                        "Resumen de inspección para los dos cargos de flete de retorno de **USD 7.35** en `invoice_return_freight.pdf`:\n"
+                        "1. **Pedido `61000044156` (`V-012`, reembolso `81000004668`):** pieza recibida con daño (`damaged`); marcada como `NO_RESTOCK` conforme a `return_and_refund_policy.md` y flete de retorno absorbido por Brumaveta.\n"
+                        "2. **Pedido `61000042265` (`V-029`, reembolso `81000004472`, cuenta `reseller-approved`):** pieza recibida íntegra y reincorporada como vendible (`MV-0137626`). La etiqueta prepagada se emitió bajo motivo `late_delivery`, pero el envío se entregó el 31 de octubre en **5 días** (dentro del SLA estándar de `SHOP-MX` de 4–8 días); favor confirmar con Soporte y Comercial si existió excepción aprobada para absorber los USD 7.35.\n",
+                        contract="Synthetic 3PL return inspection email linked to CARRIER-2026-11-23-DELTA")
 
 
 def buen_fin_comparison(world):

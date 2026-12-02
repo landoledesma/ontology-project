@@ -7,14 +7,14 @@
 | Formato | Archivos en `raw/` | Fuentes y uso |
 |---|---:|---|
 | PDF | 7 | Facturas de mercancía, transporte y publicidad. Aviso y remisión de proveedor. |
-| JSON | 1,147 | Pedidos y finanzas de Amazon, pagos de Shopify, contabilidad, marketing y tickets. |
+| JSON | 1,148 | Pedidos y finanzas de Amazon, pagos de Shopify, contabilidad, marketing y tickets. |
 | JSONL | 27 | Exportaciones GraphQL Bulk de Shopify. |
 | TSV | 180 | Reportes planos de Amazon y FBA. |
 | CSV | 269 | Catálogo, CRM, logística, inventario, compras y planeación interna. |
-| Markdown | 1 | Política comercial de promociones. |
-| **Total en `raw/`** | **1,631** | Entradas de datos y documentos de la operación. |
+| Markdown | 6 | Políticas comerciales/operativas (promociones, devoluciones, SLA) y correos operativos de proveedor/3PL. |
+| **Total en `raw/`** | **1,637** | Entradas de datos y documentos de la operación. |
 
-El ZIP también contiene **`manifest.json`** y **`expected.json`**, dos archivos de control fuera de `raw/`. Con ellos, el ZIP tiene **1,633 archivos**, de los cuales **1,149 son JSON**. El manifiesto enumera cada ruta exacta, su cuenta, su fecha de extracción y su hash. El archivo de resultados esperados está reservado para verificar el POC.
+El ZIP también contiene **`manifest.json`** y **`expected.json`**, dos archivos de control fuera de `raw/`. Con ellos, el ZIP tiene **1,639 archivos**, de los cuales **1,150 son JSON**. El manifiesto enumera cada ruta exacta, su cuenta, su fecha de extracción y su hash. El archivo de resultados esperados está reservado para verificar el POC.
 
 Las rutas abreviadas de las tablas empiezan debajo de `raw/`. La estructura completa es `raw/<fuente>/<recurso>/<cuenta>/<lote>/<archivo>`. El lote distingue el mes histórico de los dos cortes finales.
 
@@ -50,7 +50,7 @@ Dentro del ZIP, los PDF están en `raw/operations/documents/global/`. Se distrib
 | `quickbooks/profit_and_loss` | 26 | Reportes de pérdidas y ganancias por periodo y al corte. |
 | `meta_ads/campaign_insights` | 50 | Marketing de Meta por cuenta y día, con gasto y resultados reportados por la plataforma. |
 | `google_ads/campaign_metrics` | 50 | Marketing de Google Ads por cuenta y día, con gasto y métricas de campañas. |
-| `support/tickets` | 25 | Muestra de atención al cliente para pedidos Shopify, vinculada a pedidos y partidas. |
+| `support/tickets` | 26 | Muestra de atención al cliente para pedidos Shopify (188 tickets, incluidos los 2 del delta), vinculada a pedidos y partidas. |
 
 ## JSONL · 27 archivos
 
@@ -90,9 +90,18 @@ Dentro del ZIP, los PDF están en `raw/operations/documents/global/`. Se distrib
 | `operations/settlement_estimates` | 2 | Estimaciones de liquidaciones todavía pendientes en cada corte. |
 | `operations/targets` | 24 | Metas de ventas, contribución y disponibilidad por periodo y mercado. |
 
-## Markdown · 1 archivo raw
+## Markdown · 6 archivos raw
 
-`raw/operations/documents/global/snapshot-2026-11-23T140000Z/promotion_policy.md` describe el piso de contribución y el criterio para comparar promociones entre rutas. Pertenece a planeación comercial y finanzas.
+Todos los documentos Markdown viven en `raw/operations/documents/global/` respetando la disponibilidad por corte (`snapshot` 14:00 vs. `delta` 18:30 UTC):
+
+| Archivo | Lote | Qué representa y con qué se relaciona |
+|---|---|---|
+| `promotion_policy.md` | Primer corte | Política comercial con piso de contribución del `24 %` y criterio para comparar promociones entre rutas. |
+| `return_and_refund_policy.md` | Primer corte | Política operativa de devoluciones (ventana 30 días, absorción del flete de retorno `USD 7.35` según motivo/segmento y regla `NO_RESTOCK` para dañados), compartida entre Business Analyst y rol Soporte. |
+| `shipping_sla_policy.md` | Primer corte | Ventanas comprometidas de tránsito por ruta (`SHOP-US`, `SHOP-MX`, `AMZ-US`, `AMZ-MX-REMOTE`), aranceles a cargo del comprador en MX y criterio de `late_delivery`. |
+| `email_supplier_v001_batch_terms.md` | Segundo corte | Correo operativo de `SUP-FILO` (`known_at 16:00 UTC`) acompañando `supplier_eta_update.pdf` de `PO-DEMO-20261116` y avisando MOQ de `150` uds y `+4 %` en costo para el siguiente lote de `V-001`. |
+| `email_3pl_peak_surcharge_sla.md` | Segundo corte | Correo operativo de `SUP-3PL-US` (`known_at 16:30 UTC`) explicando `CARRIER-PEAK-DEMO` (`USD 1,824`) y el techo temporal de tránsito de `10` días en `SHOP-MX` para Finanzas y Soporte. |
+| `email_3pl_return_inspection_delta.md` | Segundo corte | Correo operativo de inspección de devoluciones `3PL-US` (`known_at 16:28:04 UTC`) sobre `CARRIER-2026-11-23-DELTA` (`61000044156` dañado/`NO_RESTOCK` vs. `61000042265` `reseller` entregado en 5 días y reincorporado en `MV-0137626`). |
 
 ## Archivos para usar la entrega
 
