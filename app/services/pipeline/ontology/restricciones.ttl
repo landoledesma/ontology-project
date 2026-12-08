@@ -1,0 +1,281 @@
+@prefix sh:   <http://www.w3.org/ns/shacl#> .
+@prefix eo:   <https://ecommerce-ontology.example/ontology#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+
+# Una OrdenCompra debe tener exactamente una RevisionETA vigente en un grafo de corte
+eo:OrdenCompraShape a sh:NodeShape ;
+    sh:targetClass eo:OrdenCompra ;
+    sh:property [
+        sh:path eo:revisionActual ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:class eo:RevisionETA ;
+        sh:message "Cada OrdenCompra debe tener exactamente una RevisionETA vigente por corte." ;
+    ] ;
+    sh:property [
+        sh:path eo:reponeVariante ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:message "Cada OrdenCompra debe enlazar a una Variante." ;
+    ] ;
+    sh:property [
+        sh:path eo:destinoGrupoStock ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:message "Cada OrdenCompra debe enlazar a un GrupoStock destino." ;
+    ] .
+
+# Toda RevisionETA exige exactamente una llegadaPrevista y al menos una evidencia prov:wasDerivedFrom
+eo:RevisionETAShape a sh:NodeShape ;
+    sh:targetClass eo:RevisionETA ;
+    sh:property [
+        sh:path eo:llegadaPrevista ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:dateTime ;
+        sh:message "Una RevisionETA debe tener exactamente una fecha llegadaPrevista (xsd:dateTime)." ;
+    ] ;
+    sh:property [
+        sh:path eo:fechaConocimiento ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:dateTime ;
+        sh:message "Una RevisionETA debe registrar fechaConocimiento (known_at)." ;
+    ] ;
+    sh:property [
+        sh:path prov:wasDerivedFrom ;
+        sh:minCount 1 ;
+        sh:class eo:Evidencia ;
+        sh:message "Una RevisionETA no puede publicarse sin evidencia prov:wasDerivedFrom." ;
+    ] .
+
+# Toda Evidencia debe declarar rutaFuente y localizador verificable
+eo:EvidenciaShape a sh:NodeShape ;
+    sh:targetClass eo:Evidencia ;
+    sh:property [
+        sh:path eo:rutaFuente ;
+        sh:minCount 1 ;
+        sh:datatype xsd:string ;
+        sh:message "Toda Evidencia debe incluir rutaFuente." ;
+    ] ;
+    sh:property [
+        sh:path eo:localizador ;
+        sh:minCount 1 ;
+        sh:datatype xsd:string ;
+        sh:message "Toda Evidencia debe incluir localizador exacto (fila, pagina o seccion)." ;
+    ] ;
+    sh:property [
+        sh:path eo:fechaConocimiento ;
+        sh:minCount 1 ;
+        sh:datatype xsd:dateTime ;
+        sh:message "Toda Evidencia debe incluir fechaConocimiento." ;
+    ] .
+
+# Toda ObservacionStock debe enlazar a Variante y GrupoStock con valores enteros
+eo:ObservacionStockShape a sh:NodeShape ;
+    sh:targetClass eo:ObservacionStock ;
+    sh:property [
+        sh:path eo:observaVariante ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+    ] ;
+    sh:property [
+        sh:path eo:observaGrupoStock ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+    ] ;
+    sh:property [
+        sh:path eo:stockVendible ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:integer ;
+    ] .
+
+# ==================== RESTRICCIONES SHACL CASOS 2-5 ====================
+
+# Caso 2: Todo Reembolso exige fechaEfectiva, fechaConocimiento, tipoRestock y prov:wasDerivedFrom
+eo:ReembolsoShape a sh:NodeShape ;
+    sh:targetClass eo:Reembolso ;
+    sh:property [
+        sh:path eo:fechaEfectiva ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:dateTime ;
+        sh:message "Todo Reembolso debe declarar fechaEfectiva." ;
+    ] ;
+    sh:property [
+        sh:path eo:fechaConocimiento ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:dateTime ;
+        sh:message "Todo Reembolso debe declarar fechaConocimiento." ;
+    ] ;
+    sh:property [
+        sh:path eo:tipoRestock ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:string ;
+        sh:message "Todo Reembolso debe declarar tipoRestock." ;
+    ] ;
+    sh:property [
+        sh:path prov:wasDerivedFrom ;
+        sh:minCount 1 ;
+        sh:class eo:Evidencia ;
+        sh:message "Todo Reembolso debe enlazar evidencia prov:wasDerivedFrom." ;
+    ] .
+
+# Caso 3: RecargoRuta NO puede vincularse a Pedido individual (prohibe prorrateo) y exige moneda + evidencia
+eo:RecargoRutaShape a sh:NodeShape ;
+    sh:targetClass eo:RecargoRuta ;
+    sh:property [
+        sh:path eo:refierePedido ;
+        sh:maxCount 0 ;
+        sh:message "Un RecargoRuta agregado no puede vincularse ni prorratearse a un Pedido individual." ;
+    ] ;
+    sh:property [
+        sh:path eo:aplicaARuta ;
+        sh:minCount 1 ;
+        sh:class eo:Ruta ;
+    ] ;
+    sh:property [
+        sh:path eo:monedaOrigen ;
+        sh:minCount 1 ;
+        sh:datatype xsd:string ;
+    ] ;
+    sh:property [
+        sh:path prov:wasDerivedFrom ;
+        sh:minCount 1 ;
+        sh:class eo:Evidencia ;
+    ] .
+
+# Caso 4: EstimacionLiquidacion no puede ser DepositoBancario y exige fechaEsperada + corteEstimacion
+eo:EstimacionLiquidacionShape a sh:NodeShape ;
+    sh:targetClass eo:EstimacionLiquidacion ;
+    sh:not [ sh:class eo:DepositoBancario ] ;
+    sh:property [
+        sh:path eo:fechaEsperada ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:dateTime ;
+    ] ;
+    sh:property [
+        sh:path eo:corteEstimacion ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:dateTime ;
+    ] ;
+    sh:property [
+        sh:path prov:wasDerivedFrom ;
+        sh:minCount 1 ;
+        sh:class eo:Evidencia ;
+    ] .
+
+# Casos 4 y 5: Toda FacturaProveedor exige monedaOrigen, fechaVencimiento y prov:wasDerivedFrom
+eo:FacturaProveedorShape a sh:NodeShape ;
+    sh:targetClass eo:FacturaProveedor ;
+    sh:property [
+        sh:path eo:monedaOrigen ;
+        sh:minCount 1 ;
+        sh:datatype xsd:string ;
+    ] ;
+    sh:property [
+        sh:path eo:fechaVencimiento ;
+        sh:minCount 1 ;
+        sh:datatype xsd:date ;
+    ] ;
+    sh:property [
+        sh:path prov:wasDerivedFrom ;
+        sh:minCount 1 ;
+        sh:class eo:Evidencia ;
+    ] .
+
+# Caso 5: Toda Recepcion exige cantidadRecibida y prov:wasDerivedFrom
+eo:RecepcionShape a sh:NodeShape ;
+    sh:targetClass eo:Recepcion ;
+    sh:property [
+        sh:path eo:cantidadRecibida ;
+        sh:minCount 1 ;
+        sh:datatype xsd:integer ;
+    ] ;
+    sh:property [
+        sh:path prov:wasDerivedFrom ;
+        sh:minCount 1 ;
+        sh:class eo:Evidencia ;
+    ] .
+
+# ==================== RESTRICCIONES SHACL CASOS 6-9 ====================
+
+# Caso 6: CargoFleteRetorno no puede ser Reembolso y exige prov:wasDerivedFrom
+eo:CargoFleteRetornoShape a sh:NodeShape ;
+    sh:targetClass eo:CargoFleteRetorno ;
+    sh:not [ sh:class eo:Reembolso ] ;
+    sh:property [
+        sh:path eo:dictamenPolitica ;
+        sh:minCount 1 ;
+        sh:datatype xsd:string ;
+    ] ;
+    sh:property [
+        sh:path prov:wasDerivedFrom ;
+        sh:minCount 1 ;
+        sh:class eo:Evidencia ;
+    ] .
+
+# Caso 7: Toda PoliticaComercial declara pisoContribucionPct y prov:wasDerivedFrom
+eo:PoliticaComercialShape a sh:NodeShape ;
+    sh:targetClass eo:PoliticaComercial ;
+    sh:property [
+        sh:path eo:pisoContribucionPct ;
+        sh:minCount 1 ;
+        sh:datatype xsd:decimal ;
+    ] ;
+    sh:property [
+        sh:path prov:wasDerivedFrom ;
+        sh:minCount 1 ;
+        sh:class eo:Evidencia ;
+    ] .
+
+# Caso 8: Toda DisputaCargo3PL exige montoDisputableUsdCents > 0, Tarifario3PL, estado explicito y prov:wasDerivedFrom
+eo:DisputaCargo3PLShape a sh:NodeShape ;
+    sh:targetClass eo:DisputaCargo3PL ;
+    sh:property [
+        sh:path eo:montoDisputableUsdCents ;
+        sh:minCount 1 ;
+        sh:datatype xsd:integer ;
+        sh:minExclusive 0 ;
+        sh:message "DisputaCargo3PL requiere montoDisputableUsdCents > 0." ;
+    ] ;
+    sh:property [
+        sh:path eo:respaldadaEnTarifario ;
+        sh:minCount 1 ;
+        sh:class eo:Tarifario3PL ;
+    ] ;
+    sh:property [
+        sh:path eo:estadoDisputa ;
+        sh:minCount 1 ;
+        sh:in ( "detectada"^^xsd:string "validada"^^xsd:string "reclamada"^^xsd:string "acreditada"^^xsd:string ) ;
+    ] ;
+    sh:property [
+        sh:path prov:wasDerivedFrom ;
+        sh:minCount 1 ;
+        sh:class eo:Evidencia ;
+    ] .
+
+# Caso 9: Toda HipotesisExperimento exige metricaPrimaria, requiereAprobacionHumana=true y prov:wasDerivedFrom
+eo:HipotesisExperimentoShape a sh:NodeShape ;
+    sh:targetClass eo:HipotesisExperimento ;
+    sh:property [
+        sh:path eo:metricaPrimaria ;
+        sh:minCount 1 ;
+        sh:datatype xsd:string ;
+    ] ;
+    sh:property [
+        sh:path eo:requiereAprobacionHumana ;
+        sh:minCount 1 ;
+        sh:hasValue true ;
+    ] ;
+    sh:property [
+        sh:path prov:wasDerivedFrom ;
+        sh:minCount 1 ;
+        sh:class eo:Evidencia ;
+    ] .

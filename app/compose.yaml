@@ -1,0 +1,115 @@
+services:
+  azurite:
+    image: mcr.microsoft.com/azure-storage/azurite:3.33.0
+    container_name: ecommerce-ontology-azurite
+    command: "azurite-blob --blobHost 0.0.0.0 --blobPort 10000 --location /data --loose --skipApiVersionCheck"
+    ports:
+      - "10000:10000"
+    volumes:
+      - azuritedata:/data
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"require('net').connect(10000,'127.0.0.1').on('connect',()=>process.exit(0)).on('error',()=>process.exit(1))\""]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  postgres:
+    image: docker.io/library/postgres:16-alpine
+    container_name: ecommerce-ontology-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-ecommerce_ontology}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ecommerce_ontology_dev}
+      POSTGRES_DB: ${POSTGRES_DB:-ecommerce_ontology}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ecommerce_ontology} -d ${POSTGRES_DB:-ecommerce_ontology}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  pipeline-job:
+    build:
+      context: .
+      dockerfile: services/pipeline/Dockerfile
+    image: ecommerce-ontology-pipeline:local
+    container_name: ecommerce-ontology-pipeline-job
+    profiles: ["pipeline"]
+    environment:
+      STORAGE_BACKEND: ${STORAGE_BACKEND:-azurite}
+      AZURE_STORAGE_CONNECTION_STRING: "DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://azurite:10000/devstoreaccount1;"
+      DATABASE_URL: "postgresql://${POSTGRES_USER:-ecommerce_ontology}:${POSTGRES_PASSWORD:-ecommerce_ontology_dev}@postgres:5432/${POSTGRES_DB:-ecommerce_ontology}"
+      DATASET_ZIP_PATH: /dataset/brumaveta-raw.zip
+    volumes:
+      - ../demo/dataset:/dataset:ro
+    depends_on:
+      - azurite
+      - postgres
+
+  api:
+    build:
+      context: .
+      dockerfile: services/api/Dockerfile
+    image: ecommerce-ontology-api:local
+    container_name: ecommerce-ontology-api
+    environment:
+      STORAGE_BACKEND: ${STORAGE_BACKEND:-azurite}
+      AZURE_STORAGE_CONNECTION_STRING: "DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://azurite:10000/devstoreaccount1;"
+      DATABASE_URL: "postgresql://${POSTGRES_USER:-ecommerce_ontology}:${POSTGRES_PASSWORD:-ecommerce_ontology_dev}@postgres:5432/${POSTGRES_DB:-ecommerce_ontology}"
+      LLM_PROVIDER: ${LLM_PROVIDER:-mock}
+      LLM_MODEL: ${LLM_MODEL:-mock-analyst-v1}
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-haiku-5-5}
+      AUTH_MODE: ${AUTH_MODE:-local_header}
+    ports:
+      - "8000:8000"
+    depends_on:
+      - azurite
+      - postgres
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health').read()\""]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  worker:
+    build:
+      context: .
+      dockerfile: services/worker/Dockerfile
+    image: ecommerce-ontology-worker:local
+    container_name: ecommerce-ontology-worker
+    environment:
+      STORAGE_BACKEND: ${STORAGE_BACKEND:-azurite}
+      AZURE_STORAGE_CONNECTION_STRING: "DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://azurite:10000/devstoreaccount1;"
+      DATABASE_URL: "postgresql://${POSTGRES_USER:-ecommerce_ontology}:${POSTGRES_PASSWORD:-ecommerce_ontology_dev}@postgres:5432/${POSTGRES_DB:-ecommerce_ontology}"
+      LLM_PROVIDER: ${LLM_PROVIDER:-mock}
+      LLM_MODEL: ${LLM_MODEL:-mock-analyst-v1}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-haiku-5-5}
+      ANTHROPIC_PROMPT_CACHE: ${ANTHROPIC_PROMPT_CACHE:-5m}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-4-hydrogen}
+      GEMINI_THINKING_LEVEL: ${GEMINI_THINKING_LEVEL:-low}
+      AZURE_FOUNDRY_ENDPOINT: ${AZURE_FOUNDRY_ENDPOINT:-}
+      AZURE_FOUNDRY_API_KEY: ${AZURE_FOUNDRY_API_KEY:-}
+      AZURE_FOUNDRY_API_VERSION: ${AZURE_FOUNDRY_API_VERSION:-2024-10-21}
+      AZURE_FOUNDRY_DEPLOYMENT: ${AZURE_FOUNDRY_DEPLOYMENT:-claude-haiku-5-5}
+      AZURE_FOUNDRY_API_FORMAT: ${AZURE_FOUNDRY_API_FORMAT:-auto}
+      VERTEX_PROJECT_ID: ${VERTEX_PROJECT_ID:-}
+      VERTEX_LOCATION: ${VERTEX_LOCATION:-us-central1}
+      VERTEX_MODEL: ${VERTEX_MODEL:-gemini-2.5-pro}
+      VERCEL_AI_GATEWAY_API_KEY: ${VERCEL_AI_GATEWAY_API_KEY:-}
+      VERCEL_AI_GATEWAY_BASE_URL: ${VERCEL_AI_GATEWAY_BASE_URL:-https://ai-gateway.vercel.sh/v1}
+      VERCEL_AI_GATEWAY_MODEL: ${VERCEL_AI_GATEWAY_MODEL:-openai/gpt-4.1}
+      LANGFUSE_HOST: ${LANGFUSE_HOST:-https://cloud.langfuse.com}
+      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
+      LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+    depends_on:
+      - azurite
+      - postgres
+
+volumes:
+  azuritedata:
+  pgdata:

@@ -1,0 +1,12 @@
+.venv
+.cache
+.local_storage
+.pytest_cache
+.env
+__pycache__
+*.pyc
+*.duckdb
+*.duckdb.wal
+services/pipeline/dbt_project/target
+services/pipeline/dbt_project/logs
+tests

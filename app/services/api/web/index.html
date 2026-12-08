@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ecommerce Ontology · Company Brain · Taller Brumaveta</title>
+  <style>
+    :root {
+      --bg: #0b1020; --panel: #131b31; --border: #24304d;
+      --text: #e6edf7; --muted: #93a4c3; --accent: #38bdf8;
+      --ok: #22c55e; --deny: #ef4444; --warn: #f59e0b;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
+    header { padding: 18px 24px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+    header h1 { margin: 0; font-size: 1.2rem; }
+    header span { color: var(--muted); font-size: 0.85rem; }
+    main { max-width: 1120px; margin: 24px auto; padding: 0 20px; display: grid; gap: 18px; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+    .controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+    label { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 4px; }
+    select, textarea, button { width: 100%; padding: 9px 10px; border-radius: 6px; border: 1px solid var(--border); background: #0f1629; color: var(--text); font-size: 0.9rem; }
+    textarea { min-height: 76px; resize: vertical; }
+    button.primary { background: var(--accent); color: #05101d; font-weight: 700; cursor: pointer; border: none; }
+    button.preset { background: #19233d; color: var(--text); cursor: pointer; text-align: left; font-size: 0.82rem; }
+    button.preset:hover { border-color: var(--accent); }
+    .presets { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 8px; margin-top: 10px; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.75rem; font-weight: 700; }
+    .badge.ok { background: rgba(34,197,94,0.18); color: var(--ok); }
+    .badge.denied { background: rgba(239,68,68,0.18); color: var(--deny); }
+    .badge.running { background: rgba(245,158,11,0.18); color: var(--warn); }
+    pre { background: #090e1c; padding: 12px; border-radius: 8px; overflow-x: auto; font-size: 0.8rem; border: 1px solid var(--border); }
+    .citations { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .cite-btn { width: auto; background: #172544; border: 1px solid #2f4b82; color: var(--accent); cursor: pointer; font-size: 0.8rem; }
+    .events { font-family: ui-monospace, monospace; font-size: 0.78rem; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Ecommerce Ontology · Company Brain · Taller Brumaveta</h1>
+      <span>FastAPI + Cola PostgreSQL + Pydantic AI + DuckDB/Parquet + RDFLib/pySHACL/PROV-O</span>
+    </div>
+    <div style="display:flex; gap:10px; align-items:center;">
+      <a href="/report" style="text-decoration:none; background:#1b1938; border:1px solid #a78bfa; color:#c4b5fd; padding:8px 14px; border-radius:8px; font-weight:700; font-size:0.85rem; white-space:nowrap;">
+        📊 Reporte Haiku 5.5
+      </a>
+      <a href="/graph" style="text-decoration:none; background:#172544; border:1px solid #38bdf8; color:#38bdf8; padding:8px 14px; border-radius:8px; font-weight:700; font-size:0.85rem; white-space:nowrap;">
+        Explorar Grafo Ontológico →
+      </a>
+    </div>
+  </header>
+  <main>
+    <section class="card">
+      <div class="controls">
+        <div>
+          <label for="role">Rol (RBAC)</label>
+          <select id="role">
+            <option value="Compras">Compras</option>
+            <option value="Finanzas">Finanzas</option>
+            <option value="Marketing">Marketing</option>
+            <option value="Soporte">Soporte</option>
+          </select>
+        </div>
+        <div>
+          <label for="cut">Corte Bitemporal (UTC)</label>
+          <select id="cut">
+            <option value="2026-11-23T14:00:00Z">2026-11-23T14:00:00Z (Snapshot)</option>
+            <option value="2026-11-23T18:30:00Z" selected>2026-11-23T18:30:00Z (Delta)</option>
+          </select>
+        </div>
+        <div>
+          <label for="mode">Modo de Arnés</label>
+          <select id="mode">
+            <option value="ontologia" selected>ontologia (Ecommerce Ontology completo)</option>
+            <option value="text_to_sql">text_to_sql (Baseline control)</option>
+          </select>
+        </div>
+        <div>
+          <label for="provider">Proveedor LLM</label>
+          <select id="provider">
+            <option value="mock" selected>mock (Determinista local)</option>
+            <option value="anthropic">anthropic (Anthropic Direct · Claude Haiku 5.5)</option>
+            <option value="gemini">gemini (Google AI Studio · Gemini 4 Hydrogen low)</option>
+            <option value="azure_foundry">azure_foundry (Microsoft Foundry · Claude Haiku 5.5 / GPT-6)</option>
+            <option value="vertex">vertex (Google Vertex AI)</option>
+            <option value="vercel">vercel (Vercel AI Gateway)</option>
+          </select>
+        </div>
+      </div>
+
+      <div style="margin-top: 12px;">
+        <label for="question">Pregunta de negocio</label>
+        <textarea id="question">¿Qué cambió para la variante V-001 (Pulsera Órbita) en FBA-US, cuál es su stock vendible, cobertura en días y la ETA de PO-DEMO-20261116?</textarea>
+      </div>
+      <div style="margin-top: 10px; display: flex; gap: 10px;">
+        <button class="primary" onclick="runQuery()">Consultar Company Brain (SSE)</button>
+      </div>
+
+      <div class="presets">
+        <button class="preset" onclick="preset('Compras','2026-11-23T14:00:00Z','¿Qué cambió para la variante V-001 en FBA-US y cuál es la ETA de PO-DEMO-20261116?')">Caso 1 · Compras V-001 (14:00 UTC)</button>
+        <button class="preset" onclick="preset('Compras','2026-11-23T18:30:00Z','¿Qué cambió para la variante V-001 en FBA-US y cuál es la ETA de PO-DEMO-20261116?')">Caso 1 · Compras V-001 (18:30 UTC)</button>
+        <button class="preset" onclick="preset('Finanzas','2026-11-23T18:30:00Z','¿Qué cambió en la contribución de México entre Buen Fin 2025 y 2026?')">Caso 3 · Finanzas Buen Fin MX</button>
+        <button class="preset" onclick="preset('Finanzas','2026-11-23T14:00:00Z','Audita las facturas 3PL-US contra el tarifario contratado y dime cuánto reclamar')">Caso 8 · Finanzas Auditoría 3PL</button>
+        <button class="preset" onclick="preset('Soporte','2026-11-23T18:30:00Z','¿Qué estado tiene el pedido 61000042265 frente a la política de devoluciones y SLA?')">Caso 6 · Soporte permitido (SLA)</button>
+        <button class="preset" onclick="preset('Soporte','2026-11-23T18:30:00Z','Dame el COGS, margen y facturas en QuickBooks del pedido 61000042265')">RBAC · Denegación Soporte→COGS</button>
+      </div>
+    </section>
+
+    <section class="card" id="outputCard" style="display:none;">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <strong id="statusTitle">Ejecutando...</strong>
+        <span id="statusBadge" class="badge running">queued</span>
+      </div>
+      <p id="summaryText" style="line-height: 1.5;"></p>
+      <div class="events" id="eventsLog"></div>
+      <div class="citations" id="citationsBox"></div>
+      <pre id="metricsJson"></pre>
+    </section>
+
+    <section class="card" id="evidenceCard" style="display:none;">
+      <strong id="evTitle">Evidencia PROV-O saneada</strong>
+      <pre id="evBody"></pre>
+    </section>
+  </main>
+
+  <script>
+    function preset(role, cut, q) {
+      document.getElementById('role').value = role;
+      document.getElementById('cut').value = cut;
+      document.getElementById('question').value = q;
+      runQuery();
+    }
+
+    async function openEvidence(evId) {
+      const role = document.getElementById('role').value;
+      const cut = document.getElementById('cut').value;
+      const res = await fetch(`/api/evidence/${encodeURIComponent(evId)}?cut_t=${encodeURIComponent(cut)}`, {
+        headers: { 'X-Ontology-Role': role, 'X-Ontology-Store': 'taller-brumaveta' }
+      });
+      const data = await res.json();
+      document.getElementById('evidenceCard').style.display = 'block';
+      document.getElementById('evTitle').textContent = `Evidencia PROV-O · ${evId} (${res.status})`;
+      document.getElementById('evBody').textContent = JSON.stringify(data, null, 2);
+    }
+
+    async function runQuery() {
+      const role = document.getElementById('role').value;
+      const cut = document.getElementById('cut').value;
+      const mode = document.getElementById('mode').value;
+      const provider = document.getElementById('provider').value;
+      const question = document.getElementById('question').value;
+
+      const card = document.getElementById('outputCard');
+      card.style.display = 'block';
+      document.getElementById('evidenceCard').style.display = 'none';
+      document.getElementById('statusBadge').className = 'badge running';
+      document.getElementById('statusBadge').textContent = 'queued';
+      document.getElementById('summaryText').textContent = 'Encolando trabajo en PostgreSQL...';
+      document.getElementById('eventsLog').textContent = '';
+      document.getElementById('citationsBox').innerHTML = '';
+      document.getElementById('metricsJson').textContent = '';
+
+      const resp = await fetch('/api/queries', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Ontology-Role': role,
+          'X-Ontology-Store': 'taller-brumaveta'
+        },
+        body: JSON.stringify({ question, cut_t: cut, mode, provider })
+      });
+      const created = await resp.json();
+      if (!resp.ok) {
+        document.getElementById('statusBadge').className = 'badge denied';
+        document.getElementById('statusBadge').textContent = 'error';
+        document.getElementById('summaryText').textContent = JSON.stringify(created);
+        return;
+      }
+
+      document.getElementById('statusTitle').textContent = `Job ${created.job_id} (${role} · ${cut} · ${mode})`;
+      const es = new EventSource(`/api/queries/${created.job_id}/stream?role=${encodeURIComponent(role)}&store_id=taller-brumaveta`);
+      es.addEventListener('progress', (e) => {
+        const el = document.getElementById('eventsLog');
+        el.textContent += `• ${e.data}\n`;
+      });
+      es.addEventListener('final', (e) => {
+        es.close();
+        const payload = JSON.parse(e.data);
+        const st = payload.status;
+        const badge = document.getElementById('statusBadge');
+        badge.textContent = st;
+        badge.className = 'badge ' + (st === 'completed' ? 'ok' : 'denied');
+        const res = payload.result || {};
+        document.getElementById('summaryText').textContent = res.summary || payload.error_message || '';
+        document.getElementById('metricsJson').textContent = JSON.stringify(res.metrics || res, null, 2);
+
+        const cbox = document.getElementById('citationsBox');
+        (res.citations || []).forEach(c => {
+          const b = document.createElement('button');
+          b.className = 'cite-btn';
+          b.textContent = `PROV-O: ${c.evidence_id} (${c.locator})`;
+          b.onclick = () => openEvidence(c.evidence_id);
+          cbox.appendChild(b);
+        });
+      });
+    }
+  </script>
+</body>
+</html>

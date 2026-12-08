@@ -1,0 +1,126 @@
+{
+  "version": "3.0.0",
+  "domain": "Taller Brumaveta",
+  "terms": {
+    "stock_vendible": {
+      "label": "Stock vendible al corte",
+      "definition": "Unidades fisicas menos reservadas (on_hand - committed) con known_at <= T y extracted_at <= T. Sin duplicar FBA-US ni sumar PO abiertas.",
+      "sql_view": "gold_stock_vendible(T)",
+      "allowed_roles": ["Finanzas", "Compras"]
+    },
+    "ritmo_7d": {
+      "label": "Ritmo diario de despachos (7 dias UTC completos)",
+      "definition": "Despachos de los 7 dias UTC completos previos al corte divididos entre 7.0 por grupo fisico.",
+      "sql_view": "gold_cobertura_dias(T)",
+      "allowed_roles": ["Finanzas", "Compras"]
+    },
+    "cobertura_dias": {
+      "label": "Cobertura de inventario en dias",
+      "definition": "stock_vendible / ritmo_7d redondeado a 2 decimales; 'sin ritmo observable' si ritmo=0.",
+      "sql_view": "gold_cobertura_dias(T)",
+      "allowed_roles": ["Finanzas", "Compras"]
+    },
+    "revision_eta_vigente": {
+      "label": "Revision ETA vigente",
+      "definition": "Ultima revision de ETA conocida y extraida al corte T con evidencia obligatoria PROV-O.",
+      "sql_view": "gold_reposicion_abierta(T)",
+      "allowed_roles": ["Finanzas", "Compras"]
+    },
+    "promocion_expuesta": {
+      "label": "Promocion expuesta",
+      "definition": "Promocion aprobada al corte T cuya ventana coincide con el riesgo de reposicion.",
+      "sql_view": "gold_promociones_expuestas_cuts",
+      "allowed_roles": ["Finanzas", "Compras", "Marketing"]
+    },
+    "reembolso_al_corte": {
+      "label": "Reembolso bitemporal al corte",
+      "definition": "Reembolso Shopify filtrado por known_at <= T y extracted_at <= T, deduplicado por (refund_id, line_item_id).",
+      "sql_view": "gold_reembolsos_shopify_cuts",
+      "allowed_roles": ["Finanzas", "Soporte"]
+    },
+    "cohorte_buen_fin": {
+      "label": "Cohorte comparable Buen Fin Mexico",
+      "definition": "Pedidos pagados MX 13-17 nov madurados al 23 nov 18:30 UTC de cada ano, excluyendo cargos de importacion del comprador.",
+      "sql_view": "gold_buen_fin_mx_cohorts",
+      "allowed_roles": ["Finanzas"]
+    },
+    "recargo_agregado": {
+      "label": "Recargo logistico agregado por ruta",
+      "definition": "CARRIER-PEAK-DEMO (USD 1,824.00) restado una sola vez al consolidado sin prorrateo por pedido.",
+      "sql_view": "gold_buen_fin_mx_cohorts",
+      "allowed_roles": ["Finanzas"]
+    },
+    "saldo_conciliado": {
+      "label": "Saldo conciliado en banco (Checking 100)",
+      "definition": "Efectivo confirmado en BalanceSheet cuenta 100 separado de estimaciones.",
+      "sql_view": "gold_caja_tesoreria_cuts",
+      "allowed_roles": ["Finanzas"]
+    },
+    "estimacion_liquidacion": {
+      "label": "Estimacion de liquidacion pendiente",
+      "definition": "Prevision de abono futuro (is_estimate=true), nunca equivalente a deposito bancario confirmado.",
+      "sql_view": "gold_caja_tesoreria_cuts",
+      "allowed_roles": ["Finanzas"]
+    },
+    "recepcion_parcial": {
+      "label": "Recepcion parcial y facturas por recepcion",
+      "definition": "Cada recepcion (R-00706, R-00712) enlaza a su factura QuickBooks sin deduplicar por importe.",
+      "sql_view": "gold_conciliacion_po_facturas_cuts",
+      "allowed_roles": ["Finanzas", "Compras"]
+    },
+    "gasto_diario_fx": {
+      "label": "Conciliacion gasto diario de medios al FX diario",
+      "definition": "Conciliacion exacta de META-2026-11 (USD 3,371.14) contra gasto diario meta-us + meta-mx sin doble conteo.",
+      "sql_view": "gold_conciliacion_meta_nov",
+      "allowed_roles": ["Finanzas", "Marketing"]
+    },
+    "flete_retorno": {
+      "label": "Flete de retorno separado de reembolso y restock",
+      "definition": "Cargos USD 7.35 contrastados contra return_and_refund_policy.md y shipping_sla_policy.md.",
+      "sql_view": "gold_eventos_devolucion_cuts",
+      "allowed_roles": ["Finanzas"]
+    },
+    "elegibilidad_devolucion": {
+      "label": "Lente de solo lectura para Soporte (SLA y politica)",
+      "definition": "Estado de pedido, transito vs SLA (SHOP-MX 4-8d estandar / 10d pico), ticket y politica sin exponer COGS ni QuickBooks.",
+      "sql_view": "gold_consulta_soporte_pedido_cuts",
+      "allowed_roles": ["Finanzas", "Soporte"]
+    },
+    "stock_envejecido": {
+      "label": "Inventario envejecido y piso de contribucion 24%",
+      "definition": "Variantes de baja rotacion (V-076: 522 uds, USD 9,829.26) y simulaciones marcadas como proyeccion respetando piso 24%.",
+      "sql_view": "gold_stock_envejecido_cuts",
+      "allowed_roles": ["Finanzas", "Compras"]
+    },
+    "sobrecobro_3pl_disputable": {
+      "label": "Auditoria contractual 3PL-US",
+      "definition": "Disputas auditables contra 3pl_rate_card (<=300g sin sobrepeso y pedidos cancelados USD 0.00).",
+      "sql_view": "gold_auditoria_3pl_resumen",
+      "allowed_roles": ["Finanzas"]
+    },
+    "tasa_ficha_a_carrito": {
+      "label": "Embudo CRO por dispositivo y afinidad poscompra",
+      "definition": "Tasa pdp_to_atc por producto y dispositivo en SHOP-US y complementos de canasta pagada (V-001 -> V-005).",
+      "sql_view": "gold_embudo_cro_movil",
+      "allowed_roles": ["Finanzas", "Marketing"]
+    },
+    "desempeno_pauta_canales": {
+      "label": "Desempeno de pauta Meta Ads vs Google Ads y atribucion UTM",
+      "definition": "Gasto diario al FX del evento, clics, pedidos/ingresos Shopify atribuidos por lastVisit UTM y ROAS Nov vs Oct, reportando cobertura de atribucion y ausencia de UTM en Amazon.",
+      "sql_view": "gold_desempeno_pauta_cuts",
+      "allowed_roles": ["Finanzas", "Marketing"]
+    },
+    "resumen_ejecutivo_negocio": {
+      "label": "Resumen ejecutivo MTD del negocio, metas y top SKUs",
+      "definition": "Ventas pagadas MTD Nov 2026 por ruta y mercado (Shopify + Amazon al FX diario), ayer vs promedio 7d, avance frente a metas 2026-11, ranking de variantes mas vendidas y alertas de cobertura.",
+      "sql_view": "gold_resumen_ejecutivo_cuts",
+      "allowed_roles": ["Finanzas"]
+    },
+    "riesgo_inventario_catalogo": {
+      "label": "Mapa de riesgo de inventario del catalogo (cobertura, PO abiertas y stock envejecido)",
+      "definition": "Ranking de variantes con menor cobertura en FBA-US, ordenes de compra abiertas, promociones expuestas e inventario envejecido sin ritmo observable.",
+      "sql_view": "gold_cobertura_dias_cuts",
+      "allowed_roles": ["Finanzas", "Compras"]
+    }
+  }
+}

@@ -1,0 +1,7 @@
+brumaveta_duckdb:
+  target: local
+  outputs:
+    local:
+      type: duckdb
+      path: "{{ env_var('ECOM_ONTOLOGY_DUCKDB_PATH', './brumaveta.duckdb') }}"
+      threads: 4

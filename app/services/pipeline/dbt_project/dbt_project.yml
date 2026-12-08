@@ -1,0 +1,22 @@
+name: "brumaveta_brain"
+version: "1.0.0"
+config-version: 2
+
+profile: "brumaveta_duckdb"
+
+model-paths: ["models"]
+analysis-paths: ["analyses"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+models:
+  brumaveta_brain:
+    staging:
+      +materialized: view
+    gold:
+      +materialized: table

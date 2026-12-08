@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ecommerce Ontology · Explorador de Grafo Ontológico (Taller Brumaveta)</title>
+  <script src="https://unpkg.com/vis-network@9.1.9/standalone/umd/vis-network.min.js"></script>
+  <style>
+    :root {
+      --bg: #070b16;
+      --panel: #0f172a;
+      --panel-2: #162038;
+      --border: #243352;
+      --text: #e8effa;
+      --muted: #93a7c8;
+      --accent: #38bdf8;
+      --delta: #f59e0b;
+      --ok: #22c55e;
+      --danger: #f43f5e;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; overflow: hidden; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
+    .app { display: grid; grid-template-rows: 56px 52px 1fr 34px; height: 100vh; }
+
+    /* Header */
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 18px; background: var(--panel); border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand h1 { margin: 0; font-size: 1.05rem; letter-spacing: 0.2px; }
+    .pill { font-size: 0.72rem; padding: 3px 9px; border-radius: 999px; background: rgba(56,189,248,0.14); color: var(--accent); border: 1px solid rgba(56,189,248,0.35); font-weight: 600; }
+    .nav-btn {
+      text-decoration: none; color: var(--text); background: var(--panel-2);
+      border: 1px solid var(--border); padding: 6px 12px; border-radius: 7px; font-size: 0.82rem; font-weight: 600;
+    }
+    .nav-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* Toolbar */
+    .toolbar {
+      display: flex; align-items: center; gap: 10px; padding: 0 16px;
+      background: #0c1324; border-bottom: 1px solid var(--border); overflow-x: auto;
+    }
+    .seg-group { display: inline-flex; background: #070c19; border: 1px solid var(--border); border-radius: 8px; padding: 2px; gap: 2px; }
+    .seg-btn {
+      background: transparent; color: var(--muted); border: none; padding: 5px 10px;
+      border-radius: 6px; cursor: pointer; font-size: 0.79rem; font-weight: 600; white-space: nowrap;
+    }
+    .seg-btn.active { background: var(--accent); color: #05111f; }
+    .seg-btn.delta-active { background: var(--delta); color: #1a0f00; }
+    .toolbar select, .toolbar input {
+      background: #070c19; color: var(--text); border: 1px solid var(--border);
+      border-radius: 7px; padding: 5px 9px; font-size: 0.8rem;
+    }
+    .toolbar input { width: 190px; }
+    .tool-btn {
+      background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 7px; padding: 5px 10px; font-size: 0.78rem; cursor: pointer; white-space: nowrap;
+    }
+    .tool-btn:hover { border-color: var(--accent); }
+
+    /* Workspace */
+    .workspace { display: grid; grid-template-columns: 1fr 370px; min-height: 0; position: relative; }
+    .canvas-wrap { position: relative; min-height: 0; background: radial-gradient(circle at 35% 35%, #111c36 0%, #070b16 70%); }
+    #network { width: 100%; height: 100%; }
+
+    /* Floating Legend */
+    .legend {
+      position: absolute; top: 12px; left: 12px; max-width: 72%;
+      display: flex; flex-wrap: wrap; gap: 6px; z-index: 10; pointer-events: auto;
+    }
+    .chip {
+      display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px;
+      border-radius: 999px; background: rgba(15, 23, 42, 0.88); border: 1px solid var(--border);
+      font-size: 0.73rem; cursor: pointer; backdrop-filter: blur(6px); user-select: none;
+    }
+    .chip.muted { opacity: 0.35; }
+    .chip .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+    .delta-banner {
+      position: absolute; bottom: 14px; left: 14px; z-index: 10;
+      background: rgba(15, 23, 42, 0.9); border: 1px solid rgba(245, 158, 11, 0.5);
+      border-radius: 8px; padding: 7px 12px; font-size: 0.78rem; color: #fde68a;
+      display: none; backdrop-filter: blur(6px);
+    }
+
+    /* Right Inspector */
+    .inspector {
+      background: var(--panel); border-left: 1px solid var(--border);
+      padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px;
+    }
+    .ins-empty { color: var(--muted); font-size: 0.86rem; line-height: 1.55; }
+    .ins-head { display: flex; flex-direction: column; gap: 6px; border-bottom: 1px solid var(--border); padding-bottom: 12px; }
+    .ins-badges { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .type-badge { padding: 3px 9px; border-radius: 999px; font-size: 0.74rem; font-weight: 700; color: #050a14; }
+    .delta-badge { padding: 3px 9px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; background: rgba(245,158,11,0.2); color: #fbbf24; border: 1px solid rgba(245,158,11,0.5); }
+    .ins-title { font-size: 1.05rem; font-weight: 700; word-break: break-word; }
+    .ins-uri { font-family: ui-monospace, monospace; font-size: 0.72rem; color: var(--muted); word-break: break-all; }
+    .section-title { font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.8px; color: var(--muted); margin: 0 0 6px 0; }
+    .prop-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+    .prop-table tr { border-bottom: 1px solid rgba(36, 51, 82, 0.55); }
+    .prop-table td { padding: 6px 4px; vertical-align: top; }
+    .prop-key { color: var(--muted); font-family: ui-monospace, monospace; font-size: 0.74rem; width: 42%; word-break: break-word; }
+    .prop-val { color: var(--text); word-break: break-word; }
+    .neighbor-list { display: flex; flex-direction: column; gap: 5px; }
+    .neighbor-btn {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      background: var(--panel-2); border: 1px solid var(--border); color: var(--text);
+      border-radius: 7px; padding: 6px 9px; font-size: 0.78rem; cursor: pointer; text-align: left;
+    }
+    .neighbor-btn:hover { border-color: var(--accent); }
+    .rel-tag { font-family: ui-monospace, monospace; font-size: 0.7rem; color: var(--accent); }
+    .ev-btn {
+      width: 100%; padding: 9px 12px; border-radius: 8px; border: none;
+      background: linear-gradient(135deg, #22c55e, #16a34a); color: #03150a;
+      font-weight: 700; font-size: 0.84rem; cursor: pointer;
+    }
+    .ev-btn:hover { filter: brightness(1.08); }
+    pre.ev-box {
+      background: #070c19; border: 1px solid var(--border); border-radius: 8px;
+      padding: 10px; font-size: 0.75rem; white-space: pre-wrap; word-break: break-word;
+      max-height: 260px; overflow-y: auto; margin: 6px 0 0 0; color: #bbf7d0;
+    }
+
+    /* Footer */
+    footer {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 16px; background: #0a1020; border-top: 1px solid var(--border);
+      font-size: 0.75rem; color: var(--muted); font-family: ui-monospace, monospace;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand">
+        <h1>Ecommerce Ontology · Company Brain · Explorador de Grafo Ontológico</h1>
+        <span class="pill">RDFLib + TriG + pySHACL + PROV-O</span>
+      </div>
+      <div style="display:flex; gap:10px; align-items:center;">
+        <a class="nav-btn" href="/report">📊 Reporte Experimento Haiku 5.5</a>
+        <a class="nav-btn" href="/">← Consola de Consultas (Agente)</a>
+      </div>
+    </header>
+
+    <div class="toolbar">
+      <div class="seg-group" title="Vista del grafo">
+        <button class="seg-btn active" id="btn-focus" onclick="setMode('instances','focus')">Foco Casos</button>
+        <button class="seg-btn" id="btn-delta" onclick="setMode('instances','delta')">Solo Delta 18:30</button>
+        <button class="seg-btn" id="btn-full" onclick="setMode('instances','full')">Galaxia Completa</button>
+        <button class="seg-btn" id="btn-schema" onclick="setMode('schema','schema')">Esquema OWL (.ttl)</button>
+      </div>
+
+      <div class="seg-group" id="cutGroup" title="Corte bitemporal UTC">
+        <button class="seg-btn" id="cut-1400" onclick="setCut('2026-11-23T14:00:00Z')">14:00 UTC (Snapshot)</button>
+        <button class="seg-btn delta-active" id="cut-1830" onclick="setCut('2026-11-23T18:30:00Z')">18:30 UTC (Delta)</button>
+      </div>
+
+      <select id="roleSelect" onchange="loadGraph()" title="Rol RBAC">
+        <option value="Finanzas" selected>Rol: Finanzas (Completo)</option>
+        <option value="Compras">Rol: Compras (Inventario/POs)</option>
+        <option value="Marketing">Rol: Marketing (CRO/Promos)</option>
+        <option value="Soporte">Rol: Soporte (Solo lectura SLA)</option>
+      </select>
+
+      <input id="searchBox" type="text" placeholder="Buscar nodo (V-001, BILL-01608...)" oninput="onSearch()" />
+
+      <button class="tool-btn" id="layoutBtn" onclick="toggleLayout()">Layout: Fuerzas</button>
+      <button class="tool-btn" onclick="fitGraph()">Ajustar Zoom</button>
+    </div>
+
+    <div class="workspace">
+      <div class="canvas-wrap">
+        <div class="legend" id="legendBox"></div>
+        <div class="delta-banner" id="deltaBanner">
+          ★ Halo dorado = nodos y relaciones <strong>nuevos del delta 18:30 UTC</strong> (invisibles en el corte 14:00 UTC)
+        </div>
+        <div id="network"></div>
+      </div>
+
+      <aside class="inspector" id="inspector">
+        <div class="ins-empty">
+          <strong>Haz clic en cualquier nodo del grafo</strong> para inspeccionar su URI semántica, propiedades literales, relaciones conectadas y abrir evidencia <code>PROV-O</code> saneada (PDF, correos, CSV).<br /><br />
+          <strong>Prueba el efecto bitemporal:</strong> cambia arriba entre <code>14:00 UTC</code> y <code>18:30 UTC</code> o activa <code>Solo Delta 18:30</code> para ver aparecer <code>supplier_eta_update.pdf</code>, <code>BILL-01608</code>, <code>BP-BILL-00712</code> y el reembolso tardío <code>81000004668</code>.<br /><br />
+          <strong>Prueba RBAC en vivo:</strong> cambia el selector de rol a <code>Compras</code>, <code>Marketing</code> o <code>Soporte</code> y observa cómo desaparecen los nodos financieros restringidos.
+        </div>
+      </aside>
+    </div>
+
+    <footer>
+      <div id="statsLeft">Cargando grafo...</div>
+      <div id="statsRight">Taller Brumaveta · Grafo nombrado TriG validado por pySHACL</div>
+    </footer>
+  </div>
+
+  <script>
+    let currentView = 'instances';
+    let currentScope = 'focus';
+    let currentCut = '2026-11-23T18:30:00Z';
+    let initialFocusNode = null;
+    let hierarchical = false;
+    let network = null;
+    let rawData = null;
+    let nodesDS = null;
+    let edgesDS = null;
+    let hiddenTypes = new Set();
+
+    // Support direct deep links from the HTML report (e.g. /graph?scope=delta&cut_t=...&role=Compras&node=PO-DEMO-20261116)
+    (function initFromQueryParams() {
+      const qs = new URLSearchParams(window.location.search);
+      if (qs.get('view') === 'schema' || qs.get('view') === 'instances') currentView = qs.get('view');
+      if (['focus', 'delta', 'full', 'schema'].includes(qs.get('scope') || '')) currentScope = qs.get('scope');
+      if (qs.get('cut_t')) currentCut = qs.get('cut_t');
+      const r = qs.get('role');
+      if (r && ['Finanzas', 'Compras', 'Marketing', 'Soporte'].includes(r)) {
+        document.getElementById('roleSelect').value = r;
+      }
+      if (qs.get('node')) initialFocusNode = qs.get('node');
+    })();
+
+    function updateToolbarUI() {
+      ['btn-focus', 'btn-delta', 'btn-full', 'btn-schema'].forEach(id => document.getElementById(id).classList.remove('active'));
+      if (currentView === 'schema') document.getElementById('btn-schema').classList.add('active');
+      else if (currentScope === 'focus') document.getElementById('btn-focus').classList.add('active');
+      else if (currentScope === 'delta') document.getElementById('btn-delta').classList.add('active');
+      else document.getElementById('btn-full').classList.add('active');
+
+      const c14 = document.getElementById('cut-1400');
+      const c18 = document.getElementById('cut-1830');
+      c14.className = 'seg-btn' + (currentCut.includes('14:00') ? ' active' : '');
+      c18.className = 'seg-btn' + (currentCut.includes('18:30') ? ' delta-active' : '');
+      document.getElementById('cutGroup').style.opacity = currentView === 'schema' ? '0.4' : '1';
+      document.getElementById('roleSelect').style.opacity = currentView === 'schema' ? '0.4' : '1';
+    }
+
+    function setMode(view, scope) {
+      currentView = view;
+      currentScope = scope;
+      if (scope === 'delta') currentCut = '2026-11-23T18:30:00Z';
+      hiddenTypes.clear();
+      updateToolbarUI();
+      loadGraph();
+    }
+
+    function setCut(cut) {
+      if (currentView === 'schema') currentView = 'instances';
+      currentCut = cut;
+      if (cut.includes('14:00') && currentScope === 'delta') currentScope = 'focus';
+      updateToolbarUI();
+      loadGraph();
+    }
+
+    function toggleLayout() {
+      hierarchical = !hierarchical;
+      document.getElementById('layoutBtn').textContent = hierarchical ? 'Layout: Jerárquico' : 'Layout: Fuerzas';
+      if (rawData) renderNetwork(rawData);
+    }
+
+    function fitGraph() {
+      if (network) network.fit({ animation: { duration: 450, easingFunction: 'easeInOutQuad' } });
+    }
+
+    async function loadGraph() {
+      const role = document.getElementById('roleSelect').value;
+      document.getElementById('statsLeft').textContent = 'Consultando grafo RDF/TriG...';
+      const url = `/api/ontology/graph?view=${encodeURIComponent(currentView)}&scope=${encodeURIComponent(currentScope)}&cut_t=${encodeURIComponent(currentCut)}&role=${encodeURIComponent(role)}`;
+      const resp = await fetch(url, {
+        headers: { 'X-Ontology-Role': role, 'X-Ontology-Store': 'taller-brumaveta' }
+      });
+      if (!resp.ok) {
+        document.getElementById('statsLeft').textContent = 'Error cargando grafo: ' + resp.status;
+        return;
+      }
+      rawData = await resp.json();
+      renderLegend(rawData);
+      renderNetwork(rawData);
+
+      const st = rawData.stats || {};
+      const deltaMsg = st.delta_new_nodes > 0 ? ` | ★ ${st.delta_new_nodes} nodos nuevos en delta 18:30` : '';
+      document.getElementById('statsLeft').textContent =
+        `Vista: ${rawData.view}/${rawData.scope} | Nodos: ${st.node_count} | Aristas: ${st.edge_count} | Triples totales en corte: ${st.total_triples}${deltaMsg}`;
+      document.getElementById('deltaBanner').style.display =
+        (rawData.view === 'instances' && st.delta_new_nodes > 0) ? 'block' : 'none';
+    }
+
+    function renderLegend(data) {
+      const box = document.getElementById('legendBox');
+      box.innerHTML = '';
+      (data.legend || []).forEach(item => {
+        const chip = document.createElement('span');
+        chip.className = 'chip' + (hiddenTypes.has(item.type) ? ' muted' : '');
+        const countTxt = item.count !== undefined ? ` (${item.count})` : '';
+        chip.innerHTML = `<span class="dot" style="background:${item.color}"></span>${item.type}${countTxt}`;
+        chip.onclick = () => {
+          if (hiddenTypes.has(item.type)) hiddenTypes.delete(item.type);
+          else hiddenTypes.add(item.type);
+          renderLegend(data);
+          renderNetwork(data);
+        };
+        box.appendChild(chip);
+      });
+    }
+
+    function renderNetwork(data) {
+      const visibleNodeIds = new Set();
+      const visNodes = (data.nodes || [])
+        .filter(n => !hiddenTypes.has(n.type))
+        .map(n => {
+          visibleNodeIds.add(n.id);
+          const isDelta = Boolean(n.is_delta_new);
+          const isEvidence = n.type === 'Evidencia' || n.type === 'CorreoOperativo';
+          return {
+            id: n.id,
+            label: n.label,
+            title: `${n.type}: ${n.id}${isDelta ? ' ★ NUEVO EN DELTA 18:30' : ''}`,
+            shape: isEvidence ? 'box' : (data.view === 'schema' ? 'box' : 'dot'),
+            size: isDelta ? 24 : (['Variante', 'OrdenCompra', 'FacturaProveedor', 'DisputaCargo3PL', 'RecargoRuta'].includes(n.type) ? 20 : 15),
+            borderWidth: isDelta ? 3.5 : 1.6,
+            color: {
+              background: n.color,
+              border: isDelta ? '#fbbf24' : '#0b1020',
+              highlight: { background: '#ffffff', border: '#38bdf8' },
+              hover: { background: n.color, border: '#ffffff' }
+            },
+            shadow: isDelta ? { enabled: true, color: 'rgba(251, 191, 36, 0.85)', size: 18, x: 0, y: 0 } : { enabled: true, color: 'rgba(0,0,0,0.45)', size: 8, x: 0, y: 2 },
+            font: {
+              color: isEvidence || data.view === 'schema' ? '#04101c' : '#e2ecff',
+              size: isDelta ? 13 : 11,
+              face: 'system-ui, sans-serif',
+              bold: isDelta
+            },
+            _raw: n
+          };
+        });
+
+      const visEdges = (data.edges || [])
+        .filter(e => visibleNodeIds.has(e.from) && visibleNodeIds.has(e.to))
+        .map(e => ({
+          id: e.id,
+          from: e.from,
+          to: e.to,
+          label: e.label,
+          arrows: { to: { enabled: true, scaleFactor: 0.65 } },
+          dashes: Boolean(e.dashes),
+          width: e.is_delta_new ? 2.6 : 1.3,
+          color: {
+            color: e.is_delta_new ? '#f59e0b' : (e.label === 'prov:wasDerivedFrom' ? '#4ade80' : '#475f8a'),
+            highlight: '#38bdf8',
+            hover: '#7dd3fc'
+          },
+          font: {
+            color: e.is_delta_new ? '#fde68a' : '#8aa2c9',
+            size: 9.5,
+            align: 'middle',
+            strokeWidth: 3,
+            strokeColor: '#070b16'
+          },
+          smooth: { type: 'dynamic' },
+          _raw: e
+        }));
+
+      nodesDS = new vis.DataSet(visNodes);
+      edgesDS = new vis.DataSet(visEdges);
+
+      const container = document.getElementById('network');
+      const options = {
+        interaction: { hover: true, tooltipDelay: 120, navigationButtons: false, keyboard: true },
+        layout: hierarchical
+          ? { hierarchical: { direction: 'LR', sortMethod: 'directed', nodeSpacing: 95, levelSeparation: 180 } }
+          : { improvedLayout: true },
+        physics: hierarchical
+          ? { enabled: false }
+          : {
+              enabled: true,
+              solver: 'forceAtlas2Based',
+              forceAtlas2Based: { gravitationalConstant: -62, centralGravity: 0.012, springLength: 135, springConstant: 0.06, damping: 0.45 },
+              stabilization: { iterations: 160, updateInterval: 25 }
+            }
+      };
+
+      if (network) network.destroy();
+      network = new vis.Network(container, { nodes: nodesDS, edges: edgesDS }, options);
+      network.once('stabilizationIterationsDone', () => {
+        network.setOptions({ physics: { enabled: false } });
+        if (initialFocusNode && nodesDS.get(initialFocusNode)) {
+          const target = initialFocusNode;
+          initialFocusNode = null;
+          focusNode(target);
+        } else {
+          fitGraph();
+        }
+      });
+
+      network.on('click', params => {
+        if (params.nodes.length > 0) {
+          const nid = params.nodes[0];
+          const nodeItem = nodesDS.get(nid);
+          if (nodeItem && nodeItem._raw) showInspector(nodeItem._raw);
+        }
+      });
+    }
+
+    function formatValue(k, v) {
+      if (Array.isArray(v)) return v.join(', ');
+      if (k.toLowerCase().includes('usdcents') && !isNaN(Number(v))) {
+        return `${v} (USD $${(Number(v) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })})`;
+      }
+      return String(v);
+    }
+
+    function showInspector(node) {
+      const ins = document.getElementById('inspector');
+      const props = node.properties || {};
+      const propRows = Object.entries(props)
+        .map(([k, v]) => `<tr><td class="prop-key">${k}</td><td class="prop-val">${formatValue(k, v)}</td></tr>`)
+        .join('');
+
+      const relatedEdges = (rawData.edges || []).filter(e => e.from === node.id || e.to === node.id);
+      const neighborHtml = relatedEdges.slice(0, 20).map(e => {
+        const isOut = e.from === node.id;
+        const otherId = isOut ? e.to : e.from;
+        const dir = isOut ? '→' : '←';
+        return `<button class="neighbor-btn" onclick="focusNode('${otherId.replace(/'/g, "\\'")}')">
+          <span>${dir} <strong>${otherId}</strong></span>
+          <span class="rel-tag">${e.label}</span>
+        </button>`;
+      }).join('');
+
+      const evSection = node.evidence_id ? `
+        <div>
+          <button class="ev-btn" onclick="fetchEvidence('${node.evidence_id.replace(/'/g, "\\'")}')">
+            Abrir Evidencia PROV-O saneada
+          </button>
+          <div id="evResult"></div>
+        </div>` : '';
+
+      ins.innerHTML = `
+        <div class="ins-head">
+          <div class="ins-badges">
+            <span class="type-badge" style="background:${node.color}">${node.type}</span>
+            ${node.is_delta_new ? '<span class="delta-badge">★ NUEVO EN DELTA 18:30</span>' : ''}
+          </div>
+          <div class="ins-title">${node.id}</div>
+          <div class="ins-uri">${node.uri}</div>
+        </div>
+        ${evSection}
+        <div>
+          <h4 class="section-title">Propiedades RDF (${Object.keys(props).length})</h4>
+          ${propRows ? `<table class="prop-table">${propRows}</table>` : '<div class="ins-empty">Sin propiedades literales.</div>'}
+        </div>
+        <div>
+          <h4 class="section-title">Relaciones conectadas (${relatedEdges.length})</h4>
+          <div class="neighbor-list">${neighborHtml || '<div class="ins-empty">Sin aristas visibles.</div>'}</div>
+        </div>
+      `;
+    }
+
+    function focusNode(nid) {
+      if (!network || !nodesDS.get(nid)) return;
+      network.selectNodes([nid]);
+      network.focus(nid, { scale: 1.25, animation: { duration: 400, easingFunction: 'easeInOutQuad' } });
+      const item = nodesDS.get(nid);
+      if (item && item._raw) showInspector(item._raw);
+    }
+
+    async function fetchEvidence(evId) {
+      const role = document.getElementById('roleSelect').value;
+      const box = document.getElementById('evResult');
+      box.innerHTML = '<pre class="ev-box">Consultando /api/evidence con revalidación RBAC y corte...</pre>';
+      const resp = await fetch(`/api/evidence/${encodeURIComponent(evId)}?cut_t=${encodeURIComponent(currentCut)}`, {
+        headers: { 'X-Ontology-Role': role, 'X-Ontology-Store': 'taller-brumaveta' }
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        box.innerHTML = `<pre class="ev-box" style="color:#fda4af">Acceso denegado (${resp.status}): ${JSON.stringify(data, null, 2)}</pre>`;
+        return;
+      }
+      box.innerHTML = `<pre class="ev-box">Fuente: ${data.source_path} (${data.locator})
+Conocido: ${data.known_at}
+----------------------------------------
+${data.excerpt || '(sin extracto)'}</pre>`;
+    }
+
+    function onSearch() {
+      const q = document.getElementById('searchBox').value.trim().toLowerCase();
+      if (!q || !nodesDS) return;
+      const match = nodesDS.get().find(n =>
+        n.id.toLowerCase().includes(q) || (n.label && n.label.toLowerCase().includes(q))
+      );
+      if (match) focusNode(match.id);
+    }
+
+    updateToolbarUI();
+    loadGraph();
+  </script>
+</body>
+</html>

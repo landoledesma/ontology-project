@@ -1,0 +1,16 @@
+.venv/
+.env
+.env.*
+!.env.example
+.local_storage/
+.cache/
+__pycache__/
+*.pyc
+*.pyo
+*.duckdb
+*.duckdb.wal
+.pytest_cache/
+services/pipeline/dbt_project/target/
+services/pipeline/dbt_project/logs/
+services/pipeline/dbt_project/dbt_packages/
+services/pipeline/dbt_project/.user.yml

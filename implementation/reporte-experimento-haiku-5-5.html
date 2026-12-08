@@ -1,0 +1,1821 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ecommerce Ontology · Reporte A/B Claude Haiku 5.5 (Con vs. Sin Ontología)</title>
+  <style>
+    :root {
+      --bg: #070b16;
+      --bg-2: #0c1324;
+      --card: #10192e;
+      --card-2: #15213c;
+      --border: #233354;
+      --text: #e8effa;
+      --muted: #94a8c8;
+      --accent: #38bdf8;
+      --violet: #a78bfa;
+      --ok: #22c55e;
+      --bad: #f43f5e;
+      --warn: #f59e0b;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      background: radial-gradient(circle at 15% 0%, #132145 0%, var(--bg) 45%);
+      color: var(--text);
+      line-height: 1.55;
+    }
+    a { color: var(--accent); }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.84em;
+      background: rgba(56, 189, 248, 0.1);
+      padding: 1px 5px;
+      border-radius: 4px;
+      color: #bae6fd;
+    }
+
+    /* Top Sticky Nav */
+    nav.topbar {
+      position: sticky; top: 0; z-index: 50;
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+      padding: 12px 24px;
+      background: rgba(7, 11, 22, 0.9);
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(10px);
+    }
+    .nav-brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 0.98rem; letter-spacing: 0.2px; }
+    .nav-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 12px var(--accent); }
+    .nav-links { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; font-size: 0.84rem; }
+    .nav-links a { color: var(--muted); text-decoration: none; font-weight: 600; }
+    .nav-links a:hover { color: var(--text); }
+    .cta-graph {
+      text-decoration: none; background: linear-gradient(135deg, #38bdf8, #0284c7);
+      color: #04111d !important; padding: 7px 14px; border-radius: 8px; font-weight: 800 !important;
+      font-size: 0.82rem; white-space: nowrap;
+    }
+
+    .container { max-width: 1240px; margin: 0 auto; padding: 28px 22px 80px; }
+
+    /* Hero */
+    .hero {
+      background: linear-gradient(135deg, rgba(16, 25, 46, 0.95), rgba(15, 31, 61, 0.82));
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 32px 30px;
+      margin-bottom: 22px;
+      position: relative;
+      overflow: hidden;
+    }
+    .hero-eyebrow {
+      display: inline-flex; align-items: center; gap: 8px;
+      font-size: 0.76rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px;
+      color: var(--accent); background: rgba(56,189,248,0.12); border: 1px solid rgba(56,189,248,0.3);
+      padding: 4px 12px; border-radius: 999px; margin-bottom: 14px;
+    }
+    .hero h1 { margin: 0 0 10px 0; font-size: clamp(1.65rem, 3vw, 2.35rem); line-height: 1.18; letter-spacing: -0.4px; }
+    .hero p.lead { margin: 0; color: var(--muted); font-size: 1.02rem; max-width: 920px; }
+
+    /* KPI Grid */
+    .kpi-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 14px; margin: 22px 0;
+    }
+    .kpi-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 18px 20px;
+    }
+    .kpi-label { font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.7px; color: var(--muted); font-weight: 700; }
+    .kpi-val { font-size: 1.95rem; font-weight: 800; margin: 6px 0 4px; letter-spacing: -0.5px; }
+    .kpi-val.ok { color: var(--ok); }
+    .kpi-val.accent { color: var(--accent); }
+    .kpi-val.warn { color: var(--warn); }
+    .kpi-val.violet { color: var(--violet); }
+    .kpi-sub { font-size: 0.82rem; color: var(--muted); }
+
+    /* Deployment / Endpoints Config Banner */
+    .endpoints-box {
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.08), rgba(56, 189, 248, 0.08));
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 14px;
+      padding: 18px 20px;
+      margin-bottom: 28px;
+    }
+    .endpoints-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
+    .endpoints-head strong { font-size: 0.94rem; color: #e0f2fe; }
+    .endpoints-note { font-size: 0.84rem; color: var(--muted); margin: 0 0 14px 0; }
+    .endpoints-inputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+    .field label { display: block; font-size: 0.74rem; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
+    .field input {
+      width: 100%; background: #070b16; color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 8px 10px; font-family: ui-monospace, monospace; font-size: 0.82rem;
+    }
+    .quick-session-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+
+    /* Section Headings */
+    section { margin-top: 42px; }
+    .sec-head { margin-bottom: 18px; }
+    .sec-tag { font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: var(--accent); }
+    .sec-head h2 { margin: 4px 0 6px; font-size: 1.5rem; letter-spacing: -0.3px; }
+    .sec-head p { margin: 0; color: var(--muted); max-width: 900px; font-size: 0.94rem; }
+
+    /* Visual Comparison Bars */
+    .chart-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 18px; margin-bottom: 24px; }
+    .panel { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 20px; }
+    .panel h3 { margin: 0 0 14px 0; font-size: 1.02rem; }
+    .bar-row { margin-bottom: 13px; }
+    .bar-top { display: flex; justify-content: space-between; font-size: 0.83rem; margin-bottom: 5px; }
+    .bar-track { height: 12px; background: #070c19; border-radius: 999px; overflow: hidden; border: 1px solid var(--border); }
+    .bar-fill { height: 100%; border-radius: 999px; }
+    .fill-ok { background: linear-gradient(90deg, #16a34a, #4ade80); }
+    .fill-accent { background: linear-gradient(90deg, #0284c7, #38bdf8); }
+    .fill-warn { background: linear-gradient(90deg, #d97706, #fbbf24); }
+    .fill-bad { background: linear-gradient(90deg, #be123c, #fb7185); }
+
+    /* Ambiguous Case Cards */
+    .case-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
+      margin-bottom: 20px;
+    }
+    .case-top { border-bottom: 1px solid var(--border); padding-bottom: 14px; margin-bottom: 16px; }
+    .case-meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+    .case-num { font-family: ui-monospace, monospace; font-weight: 800; font-size: 0.78rem; color: #04101c; background: var(--accent); padding: 2px 8px; border-radius: 6px; }
+    .role-pill { font-size: 0.74rem; font-weight: 700; padding: 2px 9px; border-radius: 999px; background: rgba(167,139,250,0.16); color: #ddd6fe; border: 1px solid rgba(167,139,250,0.35); }
+    .cut-pill { font-size: 0.74rem; font-family: ui-monospace, monospace; padding: 2px 9px; border-radius: 999px; background: #0c1428; color: var(--muted); border: 1px solid var(--border); }
+    .ratio-pill { font-size: 0.74rem; font-weight: 700; padding: 2px 9px; border-radius: 999px; background: rgba(245,158,11,0.15); color: #fde68a; border: 1px solid rgba(245,158,11,0.4); }
+    .case-top h3 { margin: 0 0 8px 0; font-size: 1.12rem; }
+    .question-quote {
+      font-size: 1.02rem; font-weight: 600; color: #e0f2fe;
+      background: #0a1224; border-left: 3px solid var(--accent);
+      padding: 9px 14px; border-radius: 0 8px 8px 0;
+    }
+
+    .compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    @media (max-width: 900px) { .compare-grid { grid-template-columns: 1fr; } }
+    .col {
+      background: #0b1224; border: 1px solid var(--border); border-radius: 12px; padding: 15px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .col-ont { border-top: 3px solid var(--ok); }
+    .col-sql { border-top: 3px solid var(--bad); }
+    .col-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.3px; }
+    .badge.pass { background: rgba(34,197,94,0.16); color: #4ade80; border: 1px solid rgba(34,197,94,0.4); }
+    .badge.fail { background: rgba(244,63,94,0.16); color: #fda4af; border: 1px solid rgba(244,63,94,0.4); }
+    .cost-tag { font-family: ui-monospace, monospace; font-size: 0.78rem; font-weight: 700; }
+    .cost-tag.ok { color: #86efac; }
+    .cost-tag.bad { color: #fda4af; }
+    .human-text { margin: 0; font-size: 0.88rem; color: #dbe7f7; }
+
+    .literal-box {
+      background: #070c19; border: 1px solid #1d2c4a; border-radius: 8px; padding: 10px 12px; font-size: 0.81rem; color: #b8c9e4;
+    }
+    .literal-box.bad-box { border-color: rgba(244,63,94,0.3); }
+    .literal-label { font-size: 0.71rem; text-transform: uppercase; letter-spacing: 0.6px; color: var(--muted); margin-bottom: 4px; font-weight: 700; }
+    .literal-box p { margin: 0; }
+
+    .metrics-strip {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
+      background: #080e1d; border: 1px solid #1b2944; border-radius: 8px; padding: 8px 10px;
+      text-align: center;
+    }
+    .metrics-strip span { display: block; font-size: 0.68rem; color: var(--muted); text-transform: uppercase; }
+    .metrics-strip strong { font-family: ui-monospace, monospace; font-size: 0.84rem; color: var(--text); }
+
+    details.tech-details { font-size: 0.8rem; color: var(--muted); }
+    details.tech-details summary { cursor: pointer; font-weight: 600; color: var(--accent); }
+    .tool-list { margin: 8px 0 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+    .tool-list code { word-break: break-all; font-size: 0.75rem; }
+
+    .card-actions {
+      display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; padding-top: 14px;
+      border-top: 1px solid rgba(35, 51, 84, 0.7);
+    }
+    .action-btn {
+      text-decoration: none; font-size: 0.8rem; font-weight: 700; padding: 7px 12px;
+      border-radius: 8px; border: 1px solid var(--border); display: inline-flex; align-items: center; gap: 6px;
+    }
+    .lf-btn { background: rgba(167,139,250,0.14); color: #ddd6fe; border-color: rgba(167,139,250,0.45); }
+    .lf-btn:hover { background: rgba(167,139,250,0.25); }
+    .lf-btn-muted { background: rgba(148,163,184,0.08); color: #cbd5e1; border-color: #334155; }
+    .lf-btn-muted:hover { border-color: var(--violet); }
+    .graph-btn { background: rgba(56,189,248,0.14); color: #7dd3fc; border-color: rgba(56,189,248,0.45); margin-left: auto; }
+    .graph-btn:hover { background: rgba(56,189,248,0.26); }
+    @media (max-width: 720px) { .graph-btn { margin-left: 0; } }
+
+    /* Tables */
+    .table-wrap { overflow-x: auto; background: var(--card); border: 1px solid var(--border); border-radius: 14px; }
+    table.data-table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+    table.data-table th {
+      text-align: left; padding: 12px 14px; background: #0c1427; color: var(--muted);
+      font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.7px; border-bottom: 1px solid var(--border);
+    }
+    table.data-table td { padding: 13px 14px; border-bottom: 1px solid rgba(35,51,84,0.6); vertical-align: top; }
+    table.data-table tr:last-child td { border-bottom: none; }
+    .sub-q { font-size: 0.8rem; color: var(--muted); margin-top: 3px; }
+    .cell-num { font-family: ui-monospace, monospace; font-size: 0.8rem; font-weight: 700; margin-top: 5px; }
+    .cell-sub { font-size: 0.76rem; color: var(--muted); margin-top: 2px; }
+    .cell-note { font-size: 0.78rem; color: #cbd5e1; margin-top: 4px; }
+    .row-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .mini-link {
+      text-decoration: none; font-size: 0.73rem; font-weight: 700; padding: 3px 8px; border-radius: 6px;
+      border: 1px solid var(--border); display: inline-block;
+    }
+    .graph-mini { color: #7dd3fc; border-color: rgba(56,189,248,0.4); background: rgba(56,189,248,0.1); }
+    .lf-mini { color: #ddd6fe; border-color: rgba(167,139,250,0.4); background: rgba(167,139,250,0.12); }
+    .lf-mini-muted { color: #cbd5e1; border-color: #334155; background: rgba(148,163,184,0.08); }
+    .nowrap { white-space: nowrap; }
+    .q16-q { font-weight: 600; color: var(--text); margin-bottom: 6px; }
+    .q16-ans { margin: 8px 0; color: #d1def2; line-height: 1.5; }
+
+    /* Conclusions Grid */
+    .takeaway-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+    .takeaway {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 18px 20px;
+    }
+    .takeaway h4 { margin: 0 0 8px 0; font-size: 0.98rem; color: #e0f2fe; }
+    .takeaway p { margin: 0; font-size: 0.87rem; color: var(--muted); }
+
+    .muted { color: var(--muted); }
+    footer.page-foot {
+      margin-top: 56px; padding-top: 18px; border-top: 1px solid var(--border);
+      display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+      font-size: 0.8rem; color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <nav class="topbar">
+    <div class="nav-brand">
+      <span class="nav-dot"></span>
+      <span>Ecommerce Ontology · Experimento A/B Claude Haiku 5.5</span>
+    </div>
+    <div class="nav-links">
+      <a href="#resumen">Resumen</a>
+      <a href="#ambiguas">Preguntas Ambiguas (9)</a>
+      <a href="#canonicos">Casos Control (8)</a>
+      <a href="#q16">16 Preguntas</a>
+      <a href="#caching">Prompt Caching</a>
+      <a href="#conclusiones">Conclusiones</a>
+      <a class="cta-graph" data-graph-path="/graph?view=instances&scope=focus&cut_t=2026-11-23T18:30:00Z&role=Finanzas" href="#" target="_blank">
+        🕸️ Abrir Grafo Ontológico →
+      </a>
+    </div>
+  </nav>
+
+  <div class="container">
+    <header class="hero" id="resumen">
+      <div class="hero-eyebrow">Validación Company Brain · Taller Brumaveta · 2026-12-07</div>
+      <h1>Claude Haiku 5.5 con Ontología vs. Sin Ontología (`text_to_sql`)</h1>
+      <p class="lead">
+        Evaluación A/B controlada sobre el PoC de <strong>Ecommerce Ontology</strong> (62 corridas reales con <code>claude-haiku-5-5</code> + comparativa contra <code>gemini-3.5-flash-lite</code>).
+        Demuestra que <strong>un modelo más inteligente y barato NO reemplaza la ontología — la multiplica</strong>: cuando las preguntas son naturales y ambiguas (como pregunta un fundador real),
+        sin ontología colapsa a <strong>0/9 (0%)</strong> y cuesta <strong>2.3× más</strong>, mientras que con ontología logra <strong>100% de exactitud (34/34)</strong> a menos de <strong>$0.002–$0.004 USD por consulta</strong>.
+      </p>
+
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">Preguntas Ambiguas (Estilo Fundador)</div>
+          <div class="kpi-val ok">100% vs. 0%</div>
+          <div class="kpi-sub">Con ontología: <strong>9/9 PASS</strong> (38/38 checks) · Sin ontología: <strong>0/9 PASS</strong> (6/38 checks)</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">8 Casos de Control + 16 Preguntas</div>
+          <div class="kpi-val accent">9/9 + 16/16</div>
+          <div class="kpi-sub">100% exactitud y 0 fugas bitemporales vs. <strong>2/9 (22.2%)</strong> en <code>text_to_sql</code></div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Costo por Consulta (Con Prompt Caching)</div>
+          <div class="kpi-val warn">$0.0018 USD</div>
+          <div class="kpi-sub">86% cache hit en vivo (50% menos vs. base $0.0038; <strong>4.8× más barato</strong> que SQL libre)</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Gasto Total de Toda la Validación</div>
+          <div class="kpi-val violet">~$0.30 USD</div>
+          <div class="kpi-sub">62 ejecuciones reales + 277 trazas y 895 scores auditables en Langfuse</div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Editable Deployment Endpoints Banner -->
+    <div class="endpoints-box">
+      <div class="endpoints-head">
+        <strong>🔌 Dónde ver la data fría (Langfuse) y el Grafo Ontológico en vivo</strong>
+        <span class="cut-pill">Editable si desplegaste en otro host o puerto</span>
+      </div>
+      <p class="endpoints-note">
+        Todas las trazas, tokens de entrada/salida, herramientas y scores de este experimento están guardados en <strong>Langfuse self-hosted</strong> (equivalente open-source de LangSmith, corriendo localmente en Podman en <code>http://127.0.0.1:3000</code>) y el grafo interactivo estilo Neo4j corre en la <strong>API FastAPI de Ecommerce Ontology</strong> (<code>http://127.0.0.1:8000/graph</code>).
+        <strong>¿Desplegaste el proyecto en otro localhost, puerto o servidor?</strong> Edita las URLs de abajo y <em>todos</em> los enlaces de trazas y nodos de este documento se actualizarán automáticamente.
+      </p>
+      <div class="endpoints-inputs">
+        <div class="field">
+          <label for="lfBase">Base URL de Langfuse (trazas y costos)</label>
+          <input id="lfBase" type="text" value="http://127.0.0.1:3000" oninput="refreshAllLinks()" />
+        </div>
+        <div class="field">
+          <label for="lfProj">Langfuse Project ID</label>
+          <input id="lfProj" type="text" value="brumaveta-poc" oninput="refreshAllLinks()" />
+        </div>
+        <div class="field">
+          <label for="appBase">Base URL de Ecommerce Ontology App / Grafo</label>
+          <input id="appBase" type="text" value="http://127.0.0.1:8000" oninput="refreshAllLinks()" />
+        </div>
+      </div>
+      <div class="quick-session-links">
+        <a class="action-btn lf-btn" data-lf-session="exp-brumaveta-haiku-5-5-ambiguous-ab" href="#" target="_blank">🔍 Sesión Langfuse: Preguntas Ambiguas A/B (18 trazas)</a>
+        <a class="action-btn lf-btn" data-lf-session="exp-brumaveta-haiku-5-5-ab-full" href="#" target="_blank">🔍 Sesión Langfuse: Canónica A/B + Q16 (42 trazas)</a>
+        <a class="action-btn lf-btn-muted" data-lf-session="smoke-haiku-5-5-prompt-cache" href="#" target="_blank">⚡ Sesión Langfuse: Prueba Prompt Caching (86% hit)</a>
+        <a class="action-btn graph-btn" data-graph-path="/graph?view=instances&scope=focus&cut_t=2026-11-23T18:30:00Z&role=Finanzas" href="#" target="_blank">🕸️ Grafo Foco Casos</a>
+        <a class="action-btn graph-btn" data-graph-path="/graph?view=instances&scope=delta&cut_t=2026-11-23T18:30:00Z&role=Finanzas" href="#" target="_blank">★ Grafo Solo Delta 18:30</a>
+        <a class="action-btn graph-btn" data-graph-path="/graph?view=schema" href="#" target="_blank">📐 Esquema OWL (.ttl)</a>
+      </div>
+    </div>
+
+    <!-- Visual Charts -->
+    <div class="chart-grid">
+      <div class="panel">
+        <h3>Tasa de Exactitud (PASS % sin fugas bitemporales)</h3>
+        <div class="bar-row">
+          <div class="bar-top"><span><strong>Haiku 5.5 + Ontología</strong> (Ambiguas · 9/9)</span><strong>100%</strong></div>
+          <div class="bar-track"><div class="bar-fill fill-ok" style="width:100%"></div></div>
+        </div>
+        <div class="bar-row">
+          <div class="bar-top"><span><strong>Haiku 5.5 + Ontología</strong> (Canónicas · 9/9 + Q16 · 16/16)</span><strong>100%</strong></div>
+          <div class="bar-track"><div class="bar-fill fill-ok" style="width:100%"></div></div>
+        </div>
+        <div class="bar-row">
+          <div class="bar-top"><span>Haiku 5.5 <strong>sin ontología</strong> (Canónicas con IDs · 2/9)</span><strong>22.2%</strong></div>
+          <div class="bar-track"><div class="bar-fill fill-warn" style="width:22.2%"></div></div>
+        </div>
+        <div class="bar-row">
+          <div class="bar-top"><span>Gemini 3.5 Flash Lite <strong>sin ontología</strong> (Canónicas · 1/9)</span><strong>11.1%</strong></div>
+          <div class="bar-track"><div class="bar-fill fill-bad" style="width:11.1%"></div></div>
+        </div>
+        <div class="bar-row">
+          <div class="bar-top"><span>Haiku 5.5 <strong>sin ontología</strong> (Preguntas ambiguas · 0/9)</span><strong>0.0%</strong></div>
+          <div class="bar-track"><div class="bar-fill fill-bad" style="width:2%"></div></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>Costo Promedio por Consulta (USD)</h3>
+        <div class="bar-row">
+          <div class="bar-top"><span><strong>Haiku 5.5 + Ontología + Prompt Caching (86% hit)</strong></span><strong>$0.0018 USD</strong></div>
+          <div class="bar-track"><div class="bar-fill fill-ok" style="width:20%"></div></div>
+        </div>
+        <div class="bar-row">
+          <div class="bar-top"><span><strong>Haiku 5.5 + Ontología</strong> (sin caché · ambiguas)</span><strong>$0.0038 USD</strong></div>
+          <div class="bar-track"><div class="bar-fill fill-accent" style="width:42%"></div></div>
+        </div>
+        <div class="bar-row">
+          <div class="bar-top"><span><strong>Haiku 5.5 + Ontología</strong> (sin caché · Q01–Q16)</span><strong>$0.0040 USD</strong></div>
+          <div class="bar-track"><div class="bar-fill fill-accent" style="width:45%"></div></div>
+        </div>
+        <div class="bar-row">
+          <div class="bar-top"><span>Gemini 3.5 Flash Lite + Ontología (Q01–Q16)</span><strong>$0.0083 USD</strong></div>
+          <div class="bar-track"><div class="bar-fill fill-warn" style="width:93%"></div></div>
+        </div>
+        <div class="bar-row">
+          <div class="bar-top"><span>Haiku 5.5 <strong>sin ontología</strong> (`text_to_sql` ambiguas · 0% PASS)</span><strong>$0.0089 USD</strong></div>
+          <div class="bar-track"><div class="bar-fill fill-bad" style="width:100%"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Section 1: Ambiguous Founder Questions -->
+    <section id="ambiguas">
+      <div class="sec-head">
+        <div class="sec-tag">Experimento B · Prueba más cercana a un dueño de tienda real</div>
+        <h2>1. Preguntas Ambiguas Estilo Fundador (Sin SKUs, POs, Facturas ni Tablas)</h2>
+        <p>
+          En la operación real, un fundador pregunta <em>“¿cómo le fue a mi negocio?”</em> o <em>“¿qué pauta nos vendió más?”</em>, no nombres de SKU ni tablas.
+          Aquí corrimos <strong>9 evaluaciones A/B justas</strong> (habilitando CTEs <code>WITH</code> y exponiendo UTM y metas en Silver para ambos modos):
+          <strong>Con Ontología: 9/9 PASS ($0.0343 USD, 14.7s prom.)</strong> vs. <strong>Sin Ontología: 0/9 PASS ($0.0799 USD — 2.33× más caro, 27.1s prom.)</strong>.
+        </p>
+      </div>
+      
+        <article class="case-card" data-suite="ambiguous">
+          <div class="case-top">
+            <div class="case-meta">
+              <span class="case-num">AMB-01</span>
+              <span class="role-pill">Finanzas</span>
+              <span class="cut-pill">Corte 18:30 UTC</span>
+              <span class="ratio-pill">Sin ontología fue 1.1× más caro</span>
+            </div>
+            <h3>Salud general del negocio y prioridades del día</h3>
+            <div class="question-quote">“¿Cómo le fue a mi negocio este mes y qué requiere mi atención hoy?”</div>
+          </div>
+
+          <div class="compare-grid">
+            <div class="col col-ont">
+              <div class="col-head">
+                <span class="badge pass">CON ONTOLOGÍA · PASS (4/4)</span>
+                <span class="cost-tag ok">$0.00464 USD · 16.4s</span>
+              </div>
+              <p class="human-text"><strong>Qué pasó (lenguaje humano):</strong> Leyó la foto completa del negocio al corte: 1,917 pedidos pagados y USD 183,265.84 sumando Shopify + Amazon al tipo de cambio diario, comparó contra las metas mensuales de noviembre (MX ya superó su meta con 108.9%, US va rezagado en 68.3%) y levantó alertas concretas de caída diaria en MX y vencimientos de caja.</p>
+              <div class="literal-box">
+                <div class="literal-label">Respuesta literal de Claude Haiku 5.5:</div>
+                <p>MTD Nov 2026 (1-23 nov): 1,917 pedidos pagados por USD 183,265.84 en mercancía (Shopify + Amazon, FX diario), equivalente al 82.7% de la meta de net_merchandise (USD 221,616.00) con 76.7% del mes transcurrido. Por mercado: US USD 97,771.00 (68.3% de su meta de USD 143,127.00, por debajo del ritmo esperado) y MX USD 85,494.84 (108.9% de su meta de USD 78,489.00). Atención hoy: (1) SHOP-MX cayó a USD 697.31 / 9 pedidos ayer frente a un promedio 7d de USD 3,235.01/día (-78%), y AMZ-MX-REMOTE a USD 337.39 frente a USD 1,178.17 (-71%); (2) caja: Checking conciliado USD 1,776,679.73 cubre holgadamente las 8 facturas por vencer al 25 nov (USD 7,938.88), incluida BILL-01608 por USD 1,824.00; (3) la liquidación amazon-mx de USD 14,640.80 es una estimación (is_estimate=true) prevista para 27 nov, no un depósito confirmado. Ayer (22 nov) el negocio vendió 70 pedidos por USD 5,631.70, 35.8% debajo del promedio 7d de USD 8,771.04.</p>
+              </div>
+              <div class="metrics-strip">
+                <div><span>Input</span><strong>30,845</strong></div>
+                <div><span>Output</span><strong>3,115</strong></div>
+                <div><span>Total tok</span><strong>33,960</strong></div>
+                <div><span>Citas PROV-O</span><strong>1</strong></div>
+              </div>
+              <details class="tech-details">
+                <summary>Ver tools invocadas (4)</summary>
+                <ul class='tool-list'><li><code>query_gold_metric:resumen_ejecutivo_negocio</code></li><li><code>query_gold_metric:flujo_caja_vencimiento</code></li><li><code>query_rdf_graph:caja_y_estimaciones</code></li><li><code>lookup_evidence:ev-settlement-est-amz-mx-corte-20261123T1830Z</code></li></ul>
+              </details>
+            </div>
+
+            <div class="col col-sql">
+              <div class="col-head">
+                <span class="badge fail">SIN ONTOLOGÍA (text_to_sql) · FAIL (1/4)</span>
+                <span class="cost-tag bad">$0.00515 USD · 21.6s</span>
+              </div>
+              <p class="human-text"><strong>Qué intentó hacer (lenguaje humano):</strong> Solo consultó las tablas de Shopify (1,291 pedidos / USD 127,364.98). Omitió por completo todo el canal de Amazon (~626 pedidos y ~USD 56,000 en ventas) y nunca revisó las metas mensuales de la empresa. Un dueño habría tomado decisiones con un negocio incompleto.</p>
+              <div class="literal-box bad-box">
+                <div class="literal-label">Salida literal de Claude Haiku 5.5 sin ontología:</div>
+                <p>Noviembre 2026 va parcial (1 al 23). Según Shopify, hay 1,291 pedidos y ventas de 127,364.98 USD (subtotal sin envío), con ticket promedio de 98.65 USD. Esto equivale a unos 5,537.61 USD diarios; si el ritmo se mantiene, cerraría cerca de 166,128 USD, pero es solo una proyección lineal y queda por debajo de octubre completo (154,027.16 USD, 1,471 pedidos). El gasto en ads de noviembre es 5,052.29 USD (cerca del 4.0% de las ventas), frente a 5,260.69 USD en octubre. Lo que requiere atención hoy: quickbooks_bills muestra 1,215 facturas abiertas por 1,457,286.65 USD de saldo, de las cuales 1,154 facturas por 1,378,017.75 USD están vencidas, y 23,206.43 USD vencen entre hoy y el 30 de noviembre. Ese saldo es muy alto frente a las ventas mensuales y podría reflejar pagos no conciliados o saldos mal actualizados, así que conviene verificarlo antes de tomar decisiones de pago.</p>
+              </div>
+              <div class="metrics-strip">
+                <div><span>Input</span><strong>32,587</strong></div>
+                <div><span>Output</span><strong>3,791</strong></div>
+                <div><span>Total tok</span><strong>36,378</strong></div>
+                <div><span>Sin fuga corte</span><strong>Sí</strong></div>
+              </div>
+              <details class="tech-details">
+                <summary>Ver consultas SQL intentadas (7)</summary>
+                <ul class='tool-list'><li><code>SELECT table_name FROM information_schema.tables WHERE table_schema = &#x27;main&#x27; ORDER BY table_name</code></li><li><code>SELECT table_name, column_name, data_type FROM information_schema.columns (ads_daily_spend, amazon_orders, quickbooks_bills, shopify_orders, shopify_refunds)</code></li><li><code>SELECT * FROM shopify_orders LIMIT 1</code></li><li><code>SELECT * FROM ads_daily_spend LIMIT 1</code></li><li><code>SELECT mes, pedidos, ventas, envío, aranceles FROM shopify_orders agrupado por mes (known_at &lt;= corte)</code></li><li><code>SELECT gasto de ads agrupado por mes</code></li><li><code>SELECT resumen de quickbooks_bills con balance_usd_cents &gt; 0 y known_at &lt;= corte</code></li></ul>
+              </details>
+            </div>
+          </div>
+
+          <div class="card-actions">
+            <a class="action-btn lf-btn" data-lf-trace="4f33694d407e4e5599cdbcb28af4c335" href="#" target="_blank" rel="noopener">
+              🔍 Traza Con Ontología (Langfuse)
+            </a>
+            <a class="action-btn lf-btn-muted" data-lf-trace="02bba30fd409a789b03ae09e0ae42757" href="#" target="_blank" rel="noopener">
+              🔍 Traza Sin Ontología (Langfuse)
+            </a>
+            <a class="action-btn graph-btn" data-graph-path="/graph?view=instances&amp;scope=focus&amp;cut_t=2026-11-23T18:30:00Z&amp;role=Finanzas&amp;node=V-001" href="#" target="_blank" rel="noopener">
+              🕸️ Ver núcleo del negocio (V-001 + rutas + alertas) →
+            </a>
+          </div>
+        </article>
+        
+
+        <article class="case-card" data-suite="ambiguous">
+          <div class="case-top">
+            <div class="case-meta">
+              <span class="case-num">AMB-02</span>
+              <span class="role-pill">Marketing</span>
+              <span class="cut-pill">Corte 18:30 UTC</span>
+              <span class="ratio-pill">Sin ontología fue 4.0× más caro</span>
+            </div>
+            <h3>Atribución de pauta (Meta vs. Google) y desperdicio publicitario</h3>
+            <div class="question-quote">“¿Qué pauta nos vendió más en noviembre y dónde estamos desperdiciando dinero en anuncios?”</div>
+          </div>
+
+          <div class="compare-grid">
+            <div class="col col-ont">
+              <div class="col-head">
+                <span class="badge pass">CON ONTOLOGÍA · PASS (4/4)</span>
+                <span class="cost-tag ok">$0.00298 USD · 16.0s</span>
+              </div>
+              <p class="human-text"><strong>Qué pasó (lenguaje humano):</strong> Comparó ambos canales por atribución UTM: Google Ads generó más ventas atribuidas (USD 29,115.54, 289 pedidos, ROAS 17.32x con gasto USD 1,681.15) que Meta Ads (USD 27,935.33, 282 pedidos, ROAS 8.29x con gasto USD 3,371.14). Identificó el desperdicio exacto en Meta MX | BF-MX 2026 (ROAS 1.86x) y advirtió honestamente que UTM solo cubre el 46.31% de Shopify y 0% de Amazon.</p>
+              <div class="literal-box">
+                <div class="literal-label">Respuesta literal de Claude Haiku 5.5:</div>
+                <p>Al corte 2026-11-23T18:30:00Z, Google Ads es la plataforma que más vendió en noviembre por atribucion UTM: USD 29,115.54 subtotal atribuido, 289 pedidos y ROAS 17.32 con gasto USD 1,681.15 (Meta Ads: USD 27,935.33, 282 pedidos, ROAS 8.29, gasto USD 3,371.14). El campana con mas ventas es US | marca en Meta (USD 11,373.00 atribuidos, ROAS 16.46), y la mejor eficiencia es Google US | marca (ROAS 28.41). El desperdicio mas claro esta en Meta MX | BF-MX 2026 (gasto USD 796.14, ROAS 1.86, lanzada en noviembre) y Meta US | pulseras (gasto USD 657.81, ROAS 4.52, cae desde 7.66 en octubre con gasto plano). Juntas suman USD 1,453.95, cerca de 29% del gasto total de pauta de USD 5,052.29. Ojo: la atribucion UTM cubre solo 46.31% de pedidos pagados de Shopify (571/1,233) y no incluye Amazon, asi que los ROAS son atribuidos, no incrementales; conviene validar antes de recortar.</p>
+              </div>
+              <div class="metrics-strip">
+                <div><span>Input</span><strong>11,593</strong></div>
+                <div><span>Output</span><strong>3,651</strong></div>
+                <div><span>Total tok</span><strong>15,244</strong></div>
+                <div><span>Citas PROV-O</span><strong>5</strong></div>
+              </div>
+              <details class="tech-details">
+                <summary>Ver tools invocadas (1)</summary>
+                <ul class='tool-list'><li><code>query_gold_metric(metric=desempeno_pauta_canales)</code></li></ul>
+              </details>
+            </div>
+
+            <div class="col col-sql">
+              <div class="col-head">
+                <span class="badge fail">SIN ONTOLOGÍA (text_to_sql) · FAIL (0/4)</span>
+                <span class="cost-tag bad">$0.01200 USD · 36.5s</span>
+              </div>
+              <p class="human-text"><strong>Qué intentó hacer (lenguaje humano):</strong> Se perdió intentando descubrir esquemas y cruces entre campañas y pedidos bajo permisos de Marketing. Quemó 85,741 tokens (4x más caro que con ontología) y reventó el presupuesto de 64k tokens sin poder responder.</p>
+              <div class="literal-box bad-box">
+                <div class="literal-label">Salida literal de Claude Haiku 5.5 sin ontología:</div>
+                <p>Presupuesto de ejecucion excedido: Exceeded the total_tokens_limit of 64000 (total_tokens=85741). Consider raising the limit, or see the docs on usage limits for budget-aware patterns: https://pydantic.dev/docs/ai/core-concepts/agent/#usage-limits</p>
+              </div>
+              <div class="metrics-strip">
+                <div><span>Input</span><strong>77,166</strong></div>
+                <div><span>Output</span><strong>8,575</strong></div>
+                <div><span>Total tok</span><strong>85,741</strong></div>
+                <div><span>Sin fuga corte</span><strong>NO</strong></div>
+              </div>
+              <details class="tech-details">
+                <summary>Ver consultas SQL intentadas (10)</summary>
+                <ul class='tool-list'><li><code>sql_readonly_query</code></li><li><code>sql_readonly_query</code></li><li><code>sql_readonly_query</code></li><li><code>sql_readonly_query</code></li><li><code>sql_readonly_query</code></li><li><code>sql_readonly_query</code></li><li><code>sql_readonly_query</code></li><li><code>sql_readonly_query</code></li><li><code>sql_readonly_query</code></li><li><code>sql_readonly_query</code></li></ul>
+              </details>
+            </div>
+          </div>
+
+          <div class="card-actions">
+            <a class="action-btn lf-btn" data-lf-trace="be75b3b287ef3d86fc23371afe9c1613" href="#" target="_blank" rel="noopener">
+              🔍 Traza Con Ontología (Langfuse)
+            </a>
+            <a class="action-btn lf-btn-muted" data-lf-trace="0340848ac094304258eb274f842bfb63" href="#" target="_blank" rel="noopener">
+              🔍 Traza Sin Ontología (Langfuse)
+            </a>
+            <a class="action-btn graph-btn" data-graph-path="/graph?view=instances&amp;scope=focus&amp;cut_t=2026-11-23T18:30:00Z&amp;role=Finanzas&amp;node=bill-BILL-01557" href="#" target="_blank" rel="noopener">
+              🕸️ Ver factura conciliada de pauta META-2026-11 →
+            </a>
+          </div>
+        </article>
+        
+
+        <article class="case-card" data-suite="ambiguous">
+          <div class="case-top">
+            <div class="case-meta">
+              <span class="case-num">AMB-03</span>
+              <span class="role-pill">Compras</span>
+              <span class="cut-pill">Corte 14:00 UTC</span>
+              <span class="ratio-pill">Sin ontología fue 1.4× más caro</span>
+            </div>
+            <h3>Riesgo de agotamiento de inventario — Corte 14:00 UTC (Snapshot)</h3>
+            <div class="question-quote">“¿Qué productos corren riesgo de agotarse pronto antes de que llegue mercancía?”</div>
+          </div>
+
+          <div class="compare-grid">
+            <div class="col col-ont">
+              <div class="col-head">
+                <span class="badge pass">CON ONTOLOGÍA · PASS (5/5)</span>
+                <span class="cost-tag ok">$0.00455 USD · 12.9s</span>
+              </div>
+              <p class="human-text"><strong>Qué pasó (lenguaje humano):</strong> Identificó de inmediato a V-001 (Pulsera Órbita) en el inventario compartido FBA-US como el SKU con menor cobertura: 139 uds vendibles, ritmo 7d de 6.71 uds/día (20.7 días) y reposición PO-DEMO-20261116 prevista para el 27 de noviembre. Cero fugas del aviso de retraso que aún no llegaba a las 14:00.</p>
+              <div class="literal-box">
+                <div class="literal-label">Respuesta literal de Claude Haiku 5.5:</div>
+                <p>Al corte 2026-11-23T14:00Z ningun SKU queda sin cobertura antes de la llegada de mercancia confirmada. El menor cobertura en FBA-US es V-001 (BRV-001 Pulsera Orbita) con 139 uds disponibles, ritmo 7d de 6.71 uds/dia y 20.7 dias de cobertura. Su unica reposicion abierta verificable, PO-DEMO-20261116 (120 uds, SUP-FILO), tiene ETA 2026-11-27T10:00Z, unos 4 dias despues del corte, por lo que V-001 llega con stock proyectado de aprox. 112 uds (139 - 4 x 6.71). El resto del ranking FBA-US tiene entre 21.0 y 35.97 dias de cobertura. Las 10 PO listadas con fecha 2024 siguen en estado open en el grafo, pero su expected_at es anterior al corte y no hay evidencia vigente de llegada; quedan pendientes de validacion y no se usan como cobertura. Los SKU sin ritmo observable (V-076, V-061, V-075, V-059, V-019) no tienen riesgo de quiebre; tienen riesgo de inventario envejecido.</p>
+              </div>
+              <div class="metrics-strip">
+                <div><span>Input</span><strong>32,943</strong></div>
+                <div><span>Output</span><strong>2,505</strong></div>
+                <div><span>Total tok</span><strong>35,448</strong></div>
+                <div><span>Citas PROV-O</span><strong>1</strong></div>
+              </div>
+              <details class="tech-details">
+                <summary>Ver tools invocadas (4)</summary>
+                <ul class='tool-list'><li><code>query_gold_metric:riesgo_inventario_catalogo</code></li><li><code>query_gold_metric:reposicion_abierta</code></li><li><code>query_rdf_graph:po_revision_evidencia</code></li><li><code>lookup_evidence:ev-PO-DEMO-20261116-csv-corte-20261123T1400Z</code></li></ul>
+              </details>
+            </div>
+
+            <div class="col col-sql">
+              <div class="col-head">
+                <span class="badge fail">SIN ONTOLOGÍA (text_to_sql) · FAIL (2/5)</span>
+                <span class="cost-tag bad">$0.00634 USD · 20.5s</span>
+              </div>
+              <p class="human-text"><strong>Qué intentó hacer (lenguaje humano):</strong> Miró la bodega equivocada (3PL-US con 66 uds en lugar de FBA-US), calculó una cobertura errónea (~10 días), inventó una llegada para el 16 de diciembre y filtró la fecha 2026-12-03 dentro del corte de las 14:00 (fuga bitemporal).</p>
+              <div class="literal-box bad-box">
+                <div class="literal-label">Salida literal de Claude Haiku 5.5 sin ontología:</div>
+                <p>Con corte 2026-11-23T14:00:00Z, el riesgo de quiebre antes de la llegada de mercancía se concentra en V-001 (3PL-US): 66 disponibles, consumo estimado 6.6/día, cobertura ~10 días (quiebre aprox. 2026-12-03) y próxima llegada el 2026-12-16 con 132 unidades, es decir unos 13 días de brecha. V-002 (3PL-US) tiene 128 disponibles, consumo 4.77/día, cobertura ~27 días (quiebre aprox. 2026-12-20) y no tiene orden de compra abierta, así que requiere pedido inmediato. V-003 (3PL-US) tiene 58 disponibles, consumo 4.83/día, cobertura ~12 días, y llega el 2026-11-30 con 132 unidades; cubre con un margen estrecho de unos 5 días. Otros con cobertura menor a 45 días y sin orden abierta son V-009 (~32 días), V-010 (~37 días), V-004 (~41 días), V-006 (~45 días) y V-014 (~46 días). Los SKU V-011, V-035, V-026, V-044, V-028, V-024 y V-030 tienen cobertura de 16 a 42 días y llegada programada antes de agotarse. El análisis cubre solo el pool 3PL-US porque las snapshots disponibles así lo muestran.</p>
+              </div>
+              <div class="metrics-strip">
+                <div><span>Input</span><strong>42,181</strong></div>
+                <div><span>Output</span><strong>4,238</strong></div>
+                <div><span>Total tok</span><strong>46,419</strong></div>
+                <div><span>Sin fuga corte</span><strong>NO</strong></div>
+              </div>
+              <details class="tech-details">
+                <summary>Ver consultas SQL intentadas (4)</summary>
+                <ul class='tool-list'><li><code>sql_readonly_query: information_schema.tables</code></li><li><code>sql_readonly_query: information_schema.columns (inventario, compras, recepciones, movimientos)</code></li><li><code>sql_readonly_query: snapshot, movimientos, órdenes de compra</code></li><li><code>sql_readonly_query: cálculo de cobertura y próxima llegada</code></li></ul>
+              </details>
+            </div>
+          </div>
+
+          <div class="card-actions">
+            <a class="action-btn lf-btn" data-lf-trace="c24ce64fd679fc2dcbb274225e0c0ceb" href="#" target="_blank" rel="noopener">
+              🔍 Traza Con Ontología (Langfuse)
+            </a>
+            <a class="action-btn lf-btn-muted" data-lf-trace="a0d533ce31aa3a46b1eaf5d20023e19b" href="#" target="_blank" rel="noopener">
+              🔍 Traza Sin Ontología (Langfuse)
+            </a>
+            <a class="action-btn graph-btn" data-graph-path="/graph?view=instances&amp;scope=focus&amp;cut_t=2026-11-23T14:00:00Z&amp;role=Compras&amp;node=PO-DEMO-20261116" href="#" target="_blank" rel="noopener">
+              🕸️ Ver PO-DEMO-20261116 en corte 14:00 UTC (sin PDF delta) →
+            </a>
+          </div>
+        </article>
+        
+
+        <article class="case-card" data-suite="ambiguous">
+          <div class="case-top">
+            <div class="case-meta">
+              <span class="case-num">AMB-04</span>
+              <span class="role-pill">Compras</span>
+              <span class="cut-pill">Corte 18:30 UTC</span>
+              <span class="ratio-pill">Sin ontología fue 1.7× más caro</span>
+            </div>
+            <h3>Riesgo de agotamiento + qué cambió hoy — Corte 18:30 UTC (Delta)</h3>
+            <div class="question-quote">“¿Qué productos corren riesgo de agotarse pronto antes de que llegue mercancía y cambió algo hoy?”</div>
+          </div>
+
+          <div class="compare-grid">
+            <div class="col col-ont">
+              <div class="col-head">
+                <span class="badge pass">CON ONTOLOGÍA · PASS (5/5)</span>
+                <span class="cost-tag ok">$0.00568 USD · 20.1s</span>
+              </div>
+              <p class="human-text"><strong>Qué pasó (lenguaje humano):</strong> Actualizó V-001 a 137 uds vendibles (20.4 días) y detectó el cambio del día: el proveedor SUP-FILO retrasó PO-DEMO-20261116 del 27-nov al 3-dic (aviso de las 16:00 UTC) y notificó alza de MOQ (120→150) y +4% de costo en diciembre, adjuntando las 3 citas PROV-O verificables (CSV + PDF + correo).</p>
+              <div class="literal-box">
+                <div class="literal-label">Respuesta literal de Claude Haiku 5.5:</div>
+                <p>Solo V-001 (Pulsera Órbita, FBA-US) tiene riesgo de quiebre cercano: 137 uds disponibles, ritmo 7d de 6.71 uds/día y cobertura de 20.4 días (quiebre estimado alrededor del 13-dic-2026). La reposición PO-DEMO-20261116 (120 uds) llega antes de ese punto, pero hoy cambió: el proveedor SUP-FILO movió la llegada del 27-nov al 3-dic-2026 (aviso con known_at 16:00 UTC), con colchón aproximado de 10 días y fecha provisional hasta que la mercancía ingrese a FBA-US. Cambio adicional de hoy en el correo del proveedor: para el lote de diciembre de V-001 el MOQ sube de 120 a 150 uds y el costo unitario sube +4%. Otras variantes con cobertura baja (21 a 36 días: V-023, V-025, V-010, V-031, V-002) no tienen PO vigente identificada en el corte; las POs abiertas de 2024 siguen marcadas como open con fechas vencidas y no las tomo como reposición confiable. Inventario sin ritmo observable: V-076 (522 uds, USD 9,829.26), además de V-061, V-075, V-059 y V-019 con 0 despachos en 7 días.</p>
+              </div>
+              <div class="metrics-strip">
+                <div><span>Input</span><strong>34,732</strong></div>
+                <div><span>Output</span><strong>4,419</strong></div>
+                <div><span>Total tok</span><strong>39,151</strong></div>
+                <div><span>Citas PROV-O</span><strong>3</strong></div>
+              </div>
+              <details class="tech-details">
+                <summary>Ver tools invocadas (6)</summary>
+                <ul class='tool-list'><li><code>query_gold_metric(riesgo_inventario_catalogo)</code></li><li><code>query_gold_metric(reposicion_abierta)</code></li><li><code>query_rdf_graph(po_revision_evidencia)</code></li><li><code>lookup_evidence(ev-PO-DEMO-20261116-csv-corte-20261123T1830Z)</code></li><li><code>lookup_evidence(ev-email-supplier-v001-corte-20261123T1830Z)</code></li><li><code>lookup_evidence(ev-supplier-eta-update-p1-corte-20261123T1830Z)</code></li></ul>
+              </details>
+            </div>
+
+            <div class="col col-sql">
+              <div class="col-head">
+                <span class="badge fail">SIN ONTOLOGÍA (text_to_sql) · FAIL (0/5)</span>
+                <span class="cost-tag bad">$0.00974 USD · 27.8s</span>
+              </div>
+              <p class="human-text"><strong>Qué intentó hacer (lenguaje humano):</strong> Explorando movimientos, envíos FBA, órdenes de compra y documentos crudos volvió a exceder el límite de 64k tokens (69,591 tokens en 27.8 s) y terminó en error sin entregar respuesta.</p>
+              <div class="literal-box bad-box">
+                <div class="literal-label">Salida literal de Claude Haiku 5.5 sin ontología:</div>
+                <p>Presupuesto de ejecucion excedido: Exceeded the total_tokens_limit of 64000 (total_tokens=69591). Consider raising the limit, or see the docs on usage limits for budget-aware patterns: https://pydantic.dev/docs/ai/core-concepts/agent/#usage-limits</p>
+              </div>
+              <div class="metrics-strip">
+                <div><span>Input</span><strong>62,631</strong></div>
+                <div><span>Output</span><strong>6,960</strong></div>
+                <div><span>Total tok</span><strong>69,591</strong></div>
+                <div><span>Sin fuga corte</span><strong>NO</strong></div>
+              </div>
+              <details class="tech-details">
+                <summary>Ver consultas SQL intentadas (7)</summary>
+                <ul class='tool-list'><li><code>sql_readonly_query</code></li><li><code>sql_readonly_query</code></li><li><code>sql_readonly_query</code></li><li><code>sql_readonly_query</code></li><li><code>sql_readonly_query</code></li><li><code>sql_readonly_query</code></li><li><code>sql_readonly_query</code></li></ul>
+              </details>
+            </div>
+          </div>
+
+          <div class="card-actions">
+            <a class="action-btn lf-btn" data-lf-trace="e5271f493032ffe955df6b03a7ae3a2a" href="#" target="_blank" rel="noopener">
+              🔍 Traza Con Ontología (Langfuse)
+            </a>
+            <a class="action-btn lf-btn-muted" data-lf-trace="fedb1f7be9271154c59c6632fb668098" href="#" target="_blank" rel="noopener">
+              🔍 Traza Sin Ontología (Langfuse)
+            </a>
+            <a class="action-btn graph-btn" data-graph-path="/graph?view=instances&amp;scope=delta&amp;cut_t=2026-11-23T18:30:00Z&amp;role=Compras&amp;node=PO-DEMO-20261116" href="#" target="_blank" rel="noopener">
+              🕸️ Ver Delta 18:30: PO-DEMO-20261116 + PDF + correo (halo dorado) →
+            </a>
+          </div>
+        </article>
+        
+
+        <article class="case-card" data-suite="ambiguous">
+          <div class="case-top">
+            <div class="case-meta">
+              <span class="case-num">AMB-05</span>
+              <span class="role-pill">Finanzas</span>
+              <span class="cut-pill">Corte 18:30 UTC</span>
+              <span class="ratio-pill">Sin ontología fue 2.4× más caro</span>
+            </div>
+            <h3>Caída de margen en México pese a vender más (Buen Fin 2025 vs. 2026)</h3>
+            <div class="question-quote">“¿Por qué nos quedó menos dinero en México si vendimos más?”</div>
+          </div>
+
+          <div class="compare-grid">
+            <div class="col col-ont">
+              <div class="col-head">
+                <span class="badge pass">CON ONTOLOGÍA · PASS (4/4)</span>
+                <span class="cost-tag ok">$0.00460 USD · 19.5s</span>
+              </div>
+              <p class="human-text"><strong>Qué pasó (lenguaje humano):</strong> Aterrizó la pregunta ambigua en el puente comparable de Buen Fin MX: la contribución consolidada cayó de USD 22,971.34 (2025) a USD 19,214.54 (2026), es decir -16.4%, aislando correctamente el recargo logístico agregado CARRIER-PEAK-DEMO de USD 1,824 sin prorratearlo por pedido, con 4 citas verificadas.</p>
+              <div class="literal-box">
+                <div class="literal-label">Respuesta literal de Claude Haiku 5.5:</div>
+                <p>Sí se vendió más en México en conjunto, pero la contribución consolidada Buen Fin MX bajó de USD 22,971.34 (2025) a USD 19,214.54 (2026), es decir -USD 3,756.80 (-16.4%). El recargo logístico agregado CARRIER-PEAK-DEMO explica USD 1,824.00 de esa caída (factura BILL-01608, vence 25 nov). El resto se explica por SHOP-MX: su contribución bajó USD 2,916.49 aunque su mercadería neta tras reembolsos quedó prácticamente plana (USD 30,432.99 vs USD 30,492.10) con menos pedidos (303 vs 323). El crecimiento de ventas vino de Amazon MX (+USD 2,449.09 en mercadería, 173 vs 147 pedidos), que aportó USD 1,300.35 más de contribución, y la pauta subió USD 316.66. Por tanto, más ventas no se tradujo en más caja porque el crecimiento fue en Amazon con margen menor, SHOP-MX perdió contribución sin aumento de ventas y se sumó el recargo de USD 1,824.00. La causa exacta del deterioro de SHOP-MX (costos, fulfillment o descuentos) no viene desglosada en los datos disponibles: pendiente de desglose.</p>
+              </div>
+              <div class="metrics-strip">
+                <div><span>Input</span><strong>24,832</strong></div>
+                <div><span>Output</span><strong>4,235</strong></div>
+                <div><span>Total tok</span><strong>29,067</strong></div>
+                <div><span>Citas PROV-O</span><strong>4</strong></div>
+              </div>
+              <details class="tech-details">
+                <summary>Ver tools invocadas (5)</summary>
+                <ul class='tool-list'><li><code>query_gold_metric(puente_buen_fin_mx)</code></li><li><code>query_rdf_graph(recargo_ruta)</code></li><li><code>lookup_evidence(ev-carrier-invoice-p1-corte-20261123T1830Z)</code></li><li><code>lookup_evidence(ev-email-3pl-peak-sla-corte-20261123T1830Z)</code></li><li><code>lookup_evidence(ev-surcharge-carrier-peak-corte-20261123T1830Z)</code></li></ul>
+              </details>
+            </div>
+
+            <div class="col col-sql">
+              <div class="col-head">
+                <span class="badge fail">SIN ONTOLOGÍA (text_to_sql) · FAIL (0/4)</span>
+                <span class="cost-tag bad">$0.01088 USD · 35.7s</span>
+              </div>
+              <p class="human-text"><strong>Qué intentó hacer (lenguaje humano):</strong> Trató de unir pedidos Shopify, pedidos Amazon, reembolsos, FX diario, gasto publicitario y recargos en múltiples SQLs exploratorios. Quemó 77,715 tokens (USD 0.0109, 2.4x más caro) y falló por presupuesto excedido.</p>
+              <div class="literal-box bad-box">
+                <div class="literal-label">Salida literal de Claude Haiku 5.5 sin ontología:</div>
+                <p>Presupuesto de ejecucion excedido: Exceeded the total_tokens_limit of 64000 (total_tokens=77715). Consider raising the limit, or see the docs on usage limits for budget-aware patterns: https://pydantic.dev/docs/ai/core-concepts/agent/#usage-limits</p>
+              </div>
+              <div class="metrics-strip">
+                <div><span>Input</span><strong>69,943</strong></div>
+                <div><span>Output</span><strong>7,772</strong></div>
+                <div><span>Total tok</span><strong>77,715</strong></div>
+                <div><span>Sin fuga corte</span><strong>NO</strong></div>
+              </div>
+              <details class="tech-details">
+                <summary>Ver consultas SQL intentadas (9)</summary>
+                <ul class='tool-list'><li><code>sql_readonly_query</code></li><li><code>sql_readonly_query</code></li><li><code>sql_readonly_query</code></li><li><code>sql_readonly_query</code></li><li><code>sql_readonly_query</code></li><li><code>sql_readonly_query</code></li><li><code>sql_readonly_query</code></li><li><code>sql_readonly_query</code></li><li><code>sql_readonly_query</code></li></ul>
+              </details>
+            </div>
+          </div>
+
+          <div class="card-actions">
+            <a class="action-btn lf-btn" data-lf-trace="ec8daad7f2128658bc02ae1554158db8" href="#" target="_blank" rel="noopener">
+              🔍 Traza Con Ontología (Langfuse)
+            </a>
+            <a class="action-btn lf-btn-muted" data-lf-trace="56c24946a6d093702d712ac6828a1e13" href="#" target="_blank" rel="noopener">
+              🔍 Traza Sin Ontología (Langfuse)
+            </a>
+            <a class="action-btn graph-btn" data-graph-path="/graph?view=instances&amp;scope=focus&amp;cut_t=2026-11-23T18:30:00Z&amp;role=Finanzas&amp;node=surcharge-CARRIER-PEAK-DEMO" href="#" target="_blank" rel="noopener">
+              🕸️ Ver recargo agregado CARRIER-PEAK-DEMO y su evidencia →
+            </a>
+          </div>
+        </article>
+        
+
+        <article class="case-card" data-suite="ambiguous">
+          <div class="case-top">
+            <div class="case-meta">
+              <span class="case-num">AMB-06</span>
+              <span class="role-pill">Finanzas</span>
+              <span class="cut-pill">Corte 18:30 UTC</span>
+              <span class="ratio-pill">Sin ontología fue 3.8× más caro</span>
+            </div>
+            <h3>Liquidez de caja vs. vencimientos de la semana y liquidación Amazon</h3>
+            <div class="question-quote">“¿Nos alcanza el dinero en caja para pagar lo que vence esta semana o dependemos de Amazon?”</div>
+          </div>
+
+          <div class="compare-grid">
+            <div class="col col-ont">
+              <div class="col-head">
+                <span class="badge pass">CON ONTOLOGÍA · PASS (4/4)</span>
+                <span class="cost-tag ok">$0.00324 USD · 10.5s</span>
+              </div>
+              <p class="human-text"><strong>Qué pasó (lenguaje humano):</strong> Confirmó que el saldo conciliado en Checking 100 (USD 1,776,679.73) cubre holgadamente las 8 facturas por vencer al 25-nov (USD 7,938.88, incluida BILL-01608 por USD 1,824) y aclaró que no dependemos de la liquidación de Amazon MX (USD 14,640.80, estimada para el 27-nov).</p>
+              <div class="literal-box">
+                <div class="literal-label">Respuesta literal de Claude Haiku 5.5:</div>
+                <p>Sí alcanza. El saldo conciliado en Checking (100) es USD 1,776,679.73, muy por encima de las obligaciones con vencimiento hasta el 25 nov (8 facturas por USD 7,938.88, incluida BILL-01608 por USD 1,824.00 con vencimiento 25 nov). No dependemos de Amazon para cubrir esta semana. La liquidación estimada de amazon-mx (USD 14,640.80 / MXN 26,545,824, esperada 27 nov) es solo una estimación (is_estimate=true) y no se usa para la cobertura. Los saldos de clearing de Shopify y Amazon tampoco se suman como efectivo confirmado.</p>
+              </div>
+              <div class="metrics-strip">
+                <div><span>Input</span><strong>21,950</strong></div>
+                <div><span>Output</span><strong>2,089</strong></div>
+                <div><span>Total tok</span><strong>24,039</strong></div>
+                <div><span>Citas PROV-O</span><strong>1</strong></div>
+              </div>
+              <details class="tech-details">
+                <summary>Ver tools invocadas (3)</summary>
+                <ul class='tool-list'><li><code>query_gold_metric(flujo_caja_vencimiento)</code></li><li><code>query_rdf_graph(caja_y_estimaciones)</code></li><li><code>lookup_evidence(ev-settlement-est-amz-mx-corte-20261123T1830Z)</code></li></ul>
+              </details>
+            </div>
+
+            <div class="col col-sql">
+              <div class="col-head">
+                <span class="badge fail">SIN ONTOLOGÍA (text_to_sql) · FAIL (0/4)</span>
+                <span class="cost-tag bad">$0.01217 USD · 17.6s</span>
+              </div>
+              <p class="human-text"><strong>Qué intentó hacer (lenguaje humano):</strong> Buscando saldos bancarios, cuentas por pagar y liquidaciones estimadas a ciegas entre 36 tablas Silver, explotó en 86,896 tokens (USD 0.0122 — 3.8x más caro) y no pudo contestar.</p>
+              <div class="literal-box bad-box">
+                <div class="literal-label">Salida literal de Claude Haiku 5.5 sin ontología:</div>
+                <p>Presupuesto de ejecucion excedido: Exceeded the total_tokens_limit of 64000 (total_tokens=86896). Consider raising the limit, or see the docs on usage limits for budget-aware patterns: https://pydantic.dev/docs/ai/core-concepts/agent/#usage-limits</p>
+              </div>
+              <div class="metrics-strip">
+                <div><span>Input</span><strong>78,206</strong></div>
+                <div><span>Output</span><strong>8,690</strong></div>
+                <div><span>Total tok</span><strong>86,896</strong></div>
+                <div><span>Sin fuga corte</span><strong>NO</strong></div>
+              </div>
+              <details class="tech-details">
+                <summary>Ver consultas SQL intentadas (10)</summary>
+                <ul class='tool-list'><li><code>sql_readonly_query</code></li><li><code>sql_readonly_query</code></li><li><code>sql_readonly_query</code></li><li><code>sql_readonly_query</code></li><li><code>sql_readonly_query</code></li><li><code>sql_readonly_query</code></li><li><code>sql_readonly_query</code></li><li><code>sql_readonly_query</code></li><li><code>sql_readonly_query</code></li><li><code>sql_readonly_query</code></li></ul>
+              </details>
+            </div>
+          </div>
+
+          <div class="card-actions">
+            <a class="action-btn lf-btn" data-lf-trace="dbed2745131dfc6817974b7192fe2a89" href="#" target="_blank" rel="noopener">
+              🔍 Traza Con Ontología (Langfuse)
+            </a>
+            <a class="action-btn lf-btn-muted" data-lf-trace="8c96a2001642f9187f5c91ce97b89c5c" href="#" target="_blank" rel="noopener">
+              🔍 Traza Sin Ontología (Langfuse)
+            </a>
+            <a class="action-btn graph-btn" data-graph-path="/graph?view=instances&amp;scope=focus&amp;cut_t=2026-11-23T18:30:00Z&amp;role=Finanzas&amp;node=bill-BILL-01608" href="#" target="_blank" rel="noopener">
+              🕸️ Ver BILL-01608 y estimación Amazon MX en el grafo →
+            </a>
+          </div>
+        </article>
+        
+
+        <article class="case-card" data-suite="ambiguous">
+          <div class="case-top">
+            <div class="case-meta">
+              <span class="case-num">AMB-07</span>
+              <span class="role-pill">Finanzas</span>
+              <span class="cut-pill">Corte 14:00 UTC</span>
+              <span class="ratio-pill">Sin ontología fue 2.8× más caro</span>
+            </div>
+            <h3>Auditoría de sobrecobros en bodega 3PL de Estados Unidos</h3>
+            <div class="question-quote">“¿Nos están cobrando de más en la bodega de Estados Unidos?”</div>
+          </div>
+
+          <div class="compare-grid">
+            <div class="col col-ont">
+              <div class="col-head">
+                <span class="badge pass">CON ONTOLOGÍA · PASS (4/4)</span>
+                <span class="cost-tag ok">$0.00362 USD · 11.1s</span>
+              </div>
+              <p class="human-text"><strong>Qué pasó (lenguaje humano):</strong> Detectó al centavo 64 líneas disputables por USD 258.60 en SHOP-US (1–12 nov): 58 recargos indebidos de sobrepeso (USD 243.60 en paquetes de hasta 167 g cuando el contrato exige &gt;300 g) y 6 cargos en pedidos cancelados (USD 15.00 cuando el tarifario fija USD 0.00), listo para reclamo.</p>
+              <div class="literal-box">
+                <div class="literal-label">Respuesta literal de Claude Haiku 5.5:</div>
+                <p>Sí, hay cobros disputables del 3PL-US (SUP-3PL-US) por USD 258.60 en 64 líneas del 1 al 12 de nov de 2026 en SHOP-US. Son 58 líneas de sobrepeso mal calibrado (USD 243.60) sobre pedidos de 167 g o menos, cuando el tarifario exige más de 300 g para el recargo de USD 4.20, y 6 cargos de pick fee en pedidos cancelados (USD 15.00), que contractualmente deben ser USD 0.00. Están detectados, pero no acreditados: falta el reclamo y el crédito con el 3PL.</p>
+              </div>
+              <div class="metrics-strip">
+                <div><span>Input</span><strong>25,200</strong></div>
+                <div><span>Output</span><strong>2,199</strong></div>
+                <div><span>Total tok</span><strong>27,399</strong></div>
+                <div><span>Citas PROV-O</span><strong>1</strong></div>
+              </div>
+              <details class="tech-details">
+                <summary>Ver tools invocadas (3)</summary>
+                <ul class='tool-list'><li><code>query_gold_metric(auditoria_3pl_resumen)</code></li><li><code>query_rdf_graph(disputas_3pl)</code></li><li><code>lookup_evidence(ev-3pl-rate-card-corte-20261123T1400Z)</code></li></ul>
+              </details>
+            </div>
+
+            <div class="col col-sql">
+              <div class="col-head">
+                <span class="badge fail">SIN ONTOLOGÍA (text_to_sql) · FAIL (0/4)</span>
+                <span class="cost-tag bad">$0.01028 USD · 32.8s</span>
+              </div>
+              <p class="human-text"><strong>Qué intentó hacer (lenguaje humano):</strong> Intentando cruzar facturas de envío, líneas de pedido, pesos de catálogo, estados cancelados y tarifario desde cero, quemó 73,435 tokens (USD 0.0103 — 2.8x más caro) y falló por presupuesto excedido.</p>
+              <div class="literal-box bad-box">
+                <div class="literal-label">Salida literal de Claude Haiku 5.5 sin ontología:</div>
+                <p>Presupuesto de ejecucion excedido: Exceeded the total_tokens_limit of 64000 (total_tokens=73435). Consider raising the limit, or see the docs on usage limits for budget-aware patterns: https://pydantic.dev/docs/ai/core-concepts/agent/#usage-limits</p>
+              </div>
+              <div class="metrics-strip">
+                <div><span>Input</span><strong>66,091</strong></div>
+                <div><span>Output</span><strong>7,344</strong></div>
+                <div><span>Total tok</span><strong>73,435</strong></div>
+                <div><span>Sin fuga corte</span><strong>NO</strong></div>
+              </div>
+              <details class="tech-details">
+                <summary>Ver consultas SQL intentadas (12)</summary>
+                <ul class='tool-list'><li><code>sql_readonly_query</code></li><li><code>sql_readonly_query</code></li><li><code>sql_readonly_query</code></li><li><code>sql_readonly_query</code></li><li><code>sql_readonly_query</code></li><li><code>sql_readonly_query</code></li><li><code>sql_readonly_query</code></li><li><code>sql_readonly_query</code></li><li><code>sql_readonly_query</code></li><li><code>sql_readonly_query</code></li><li><code>sql_readonly_query</code></li><li><code>sql_readonly_query</code></li></ul>
+              </details>
+            </div>
+          </div>
+
+          <div class="card-actions">
+            <a class="action-btn lf-btn" data-lf-trace="099468c7727c73af46d645e076161820" href="#" target="_blank" rel="noopener">
+              🔍 Traza Con Ontología (Langfuse)
+            </a>
+            <a class="action-btn lf-btn-muted" data-lf-trace="986b2a2fc8a1c6c83e0342f39132db54" href="#" target="_blank" rel="noopener">
+              🔍 Traza Sin Ontología (Langfuse)
+            </a>
+            <a class="action-btn graph-btn" data-graph-path="/graph?view=instances&amp;scope=focus&amp;cut_t=2026-11-23T14:00:00Z&amp;role=Finanzas&amp;node=disputa-3pl-oversize-nov2026" href="#" target="_blank" rel="noopener">
+              🕸️ Ver Disputas 3PL-US y Tarifario contractual en el grafo →
+            </a>
+          </div>
+        </article>
+        
+
+        <article class="case-card" data-suite="ambiguous">
+          <div class="case-top">
+            <div class="case-meta">
+              <span class="case-num">AMB-08</span>
+              <span class="role-pill">Marketing</span>
+              <span class="cut-pill">Corte 14:00 UTC</span>
+              <span class="ratio-pill">Sin ontología fue 2.4× más caro</span>
+            </div>
+            <h3>Fricción de conversión móvil y complemento poscompra</h3>
+            <div class="question-quote">“¿Por qué casi no vendemos en celular y qué producto extra podríamos ofrecer después de la compra?”</div>
+          </div>
+
+          <div class="compare-grid">
+            <div class="col col-ont">
+              <div class="col-head">
+                <span class="badge pass">CON ONTOLOGÍA · PASS (4/4)</span>
+                <span class="cost-tag ok">$0.00204 USD · 10.7s</span>
+              </div>
+              <p class="human-text"><strong>Qué pasó (lenguaje humano):</strong> Aisló la fuga exacta en SHOP-US móvil: Pulsera Órbita (P-01) cae a 3.35% en Ficha→Carrito frente a 11.00% en escritorio y 8.55% en pares móviles (checkout sano), y recomendó probar como upsell poscompra a V-005 (Collar Albor, 175 pedidos compartidos) mediante prueba A/B.</p>
+              <div class="literal-box">
+                <div class="literal-label">Respuesta literal de Claude Haiku 5.5:</div>
+                <p>En SHOP-US, P-01 en celular tiene 19,324 vistas de ficha pero solo 3.35% pasa a carrito (escritorio 11.0%, pares en movil 8.55%). Esa es la mayor fuga del embudo movil: 0.68% de sesiones terminan en compra contra 3.52% en escritorio. Los datos no explican la causa; la hipotesis de friccion en la ficha movil requiere validacion. Para poscompra, el complemento principal de V-001 es Collar Albor (V-005, P-02) con 175 pedidos compartidos, seguido de otras variantes de Collar Albor y Aretes Niebla (V-010, P-03) con 123. Cualquier intervencion requiere aprobacion humana y prueba A/B.</p>
+              </div>
+              <div class="metrics-strip">
+                <div><span>Input</span><strong>9,210</strong></div>
+                <div><span>Output</span><strong>2,247</strong></div>
+                <div><span>Total tok</span><strong>11,457</strong></div>
+                <div><span>Citas PROV-O</span><strong>2</strong></div>
+              </div>
+              <details class="tech-details">
+                <summary>Ver tools invocadas (2)</summary>
+                <ul class='tool-list'><li><code>query_gold_metric(metric=embudo_cro_movil)</code></li><li><code>query_gold_metric(metric=afinidad_poscompra)</code></li></ul>
+              </details>
+            </div>
+
+            <div class="col col-sql">
+              <div class="col-head">
+                <span class="badge fail">SIN ONTOLOGÍA (text_to_sql) · FAIL (1/4)</span>
+                <span class="cost-tag bad">$0.00489 USD · 20.2s</span>
+              </div>
+              <p class="human-text"><strong>Qué intentó hacer (lenguaje humano):</strong> Promedió todo el catálogo junto (reportó 5.60% en lugar de detectar la caída de P-01 al 3.35%) y, como el rol Marketing no tiene acceso a tablas crudas de pedidos, concluyó que &#x27;no hay tabla de cross-sell&#x27; e inventó sugerencias genéricas desde reseñas.</p>
+              <div class="literal-box bad-box">
+                <div class="literal-label">Salida literal de Claude Haiku 5.5 sin ontología:</div>
+                <p>La premisa de que casi no se vende en celular no se sostiene. En silver_store_funnel_daily (25-oct a 23-nov-2026, known_at &lt;= corte) móvil registra 384 compras de 665 totales (57,7%) frente a 281 en desktop. Sí existe una brecha de conversión en móvil: compras/pdp_views 1,13% (384/34.011) vs 2,62% en desktop (281/10.725); add_to_cart/pdp_views 5,60% vs 11,07%; begin_checkout/add_to_cart 49,58% vs 66,30%; compras/begin_checkout 40,68% vs 35,70%. El problema es de embudo en móvil (ficha de producto y carrito), no de volumen absoluto. Para el producto post-compra no hay tabla de cross-sell. En reseñas de Pulsera Órbita (silver_item_review_topics), los temas positivos más mencionados son Gift packaging (42) y Finish quality (30); los negativos son Fit and sizing (22), Clasp stiffness (16) y Chain length (11). Hipótesis a validar: guía de tallas o kit de ajuste de cadena/cierre como upsell post-compra, y empaque de regalo como complemento. No está validado con datos de margen ni de demanda.</p>
+              </div>
+              <div class="metrics-strip">
+                <div><span>Input</span><strong>27,582</strong></div>
+                <div><span>Output</span><strong>4,263</strong></div>
+                <div><span>Total tok</span><strong>31,845</strong></div>
+                <div><span>Sin fuga corte</span><strong>Sí</strong></div>
+              </div>
+              <details class="tech-details">
+                <summary>Ver consultas SQL intentadas (6)</summary>
+                <ul class='tool-list'><li><code>sql_readonly_query: information_schema.tables</code></li><li><code>sql_readonly_query: information_schema.columns (funnel, order_segments)</code></li><li><code>sql_readonly_query: information_schema.columns (review_topics, promotions)</code></li><li><code>sql_readonly_query: funnel por device</code></li><li><code>sql_readonly_query: order_segments por segment</code></li><li><code>sql_readonly_query: item_review_topics agregado</code></li></ul>
+              </details>
+            </div>
+          </div>
+
+          <div class="card-actions">
+            <a class="action-btn lf-btn" data-lf-trace="32b40c2ad43f460e162a2854fbd6330b" href="#" target="_blank" rel="noopener">
+              🔍 Traza Con Ontología (Langfuse)
+            </a>
+            <a class="action-btn lf-btn-muted" data-lf-trace="81a2ab98b138258b0a017ef78fac267b" href="#" target="_blank" rel="noopener">
+              🔍 Traza Sin Ontología (Langfuse)
+            </a>
+            <a class="action-btn graph-btn" data-graph-path="/graph?view=instances&amp;scope=focus&amp;cut_t=2026-11-23T14:00:00Z&amp;role=Marketing&amp;node=hipotesis-cro-p01-movil" href="#" target="_blank" rel="noopener">
+              🕸️ Ver Hipótesis CRO Móvil + complemento V-005 (rol Marketing) →
+            </a>
+          </div>
+        </article>
+        
+
+        <article class="case-card" data-suite="ambiguous">
+          <div class="case-top">
+            <div class="case-meta">
+              <span class="case-num">AMB-09</span>
+              <span class="role-pill">Finanzas</span>
+              <span class="cut-pill">Corte 18:30 UTC</span>
+              <span class="ratio-pill">Sin ontología fue 2.9× más caro</span>
+            </div>
+            <h3>Liquidación de inventario parado respetando piso de margen</h3>
+            <div class="question-quote">“¿Tenemos inventario parado que podamos liquidar con descuento sin perder margen?”</div>
+          </div>
+
+          <div class="compare-grid">
+            <div class="col col-ont">
+              <div class="col-head">
+                <span class="badge pass">CON ONTOLOGÍA · PASS (4/4)</span>
+                <span class="cost-tag ok">$0.00292 USD · 14.8s</span>
+              </div>
+              <p class="human-text"><strong>Qué pasó (lenguaje humano):</strong> Identificó V-076 (Aretes Ceniza) con 522 uds totales (284 en 3PL-US + 238 en FBA-US = USD 9,829.26 a costo estándar, 36 días sin despacho) y simuló escenarios explícitos de descuento cumpliendo el piso normativo de 24% de contribución de promotion_policy.md.</p>
+              <div class="literal-box">
+                <div class="literal-label">Respuesta literal de Claude Haiku 5.5:</div>
+                <p>Si. El inventario parado identificado es V-076 (Aretes Ceniza, BRV-076): 522 uds con costo estandar de USD 9,829.26, sin despachos en los ultimos 7 dias y ultimo despacho el 2026-10-18 (36 dias). Una liquidacion con 15% de descuento en SHOP-US (precio neto USD 48.45) deja contribucion unitaria de USD 21.30 (43.96%), por encima del piso de 24% de promotion_policy.md. Como referencia de cota, el descuento maximo que respeta el piso con los mismos costos y tarifas es de aproximadamente 37% (calculo derivado, no proyeccion de la herramienta). Reserva importante: el ritmo reciente es &#x27;sin ritmo observable&#x27;, por lo que el descuento no esta validado con demanda real. La cifra de 100 uds es un escenario, no una prueba de venta.</p>
+              </div>
+              <div class="metrics-strip">
+                <div><span>Input</span><strong>14,212</strong></div>
+                <div><span>Output</span><strong>2,988</strong></div>
+                <div><span>Total tok</span><strong>17,200</strong></div>
+                <div><span>Citas PROV-O</span><strong>2</strong></div>
+              </div>
+              <details class="tech-details">
+                <summary>Ver tools invocadas (2)</summary>
+                <ul class='tool-list'><li><code>query_gold_metric(stock_envejecido)</code></li><li><code>simulate_scenario(v076_clearance, V-076, 15%, 100 uds)</code></li></ul>
+              </details>
+            </div>
+
+            <div class="col col-sql">
+              <div class="col-head">
+                <span class="badge fail">SIN ONTOLOGÍA (text_to_sql) · FAIL (2/4)</span>
+                <span class="cost-tag bad">$0.00842 USD · 30.8s</span>
+              </div>
+              <p class="human-text"><strong>Qué intentó hacer (lenguaje humano):</strong> Encontró V-076, pero solo leyó la tabla de snapshots de 3PL-US (284 uds / USD 5,347.72) omitiendo casi la mitad del capital parado en FBA-US (238 uds). Usó margen bruto ignorando comisiones/envíos y desconoció la política de piso del 24%. Costó 2.9x más.</p>
+              <div class="literal-box bad-box">
+                <div class="literal-label">Salida literal de Claude Haiku 5.5 sin ontología:</div>
+                <p>Sí hay inventario parado con margen holgado para un descuento. Corte 2026-11-23T18:30:00Z, pool 3PL-US, 50 variantes con stock disponible de 80 mapeadas. Candidatos principales (cobertura en días según venta de los últimos 90 días): V-076: 284 uds, solo 4 vendidas en 90 días, cobertura ~6.390 días, stock a costo 5.347,72 USD, precio realizado 50,00 USD, costo unitario 18,83 USD, margen bruto 62,3%. V-067: 92 uds, 42 vendidas, cobertura 197 días, margen 71,4%, stock 1.491,32 USD. V-074: 100 uds, 48 vendidas, cobertura 188 días, margen 64,3%, stock 1.636,00 USD. V-056: 84 uds, 41 vendidas, cobertura 184 días, margen 72,0%, stock 1.067,64 USD. V-075: 76 uds, 38 vendidas, cobertura 180 días, margen 69,5%, stock 1.798,16 USD. V-062: 85 uds, 50 vendidas, cobertura 153 días, margen 65,1%, stock 1.962,65 USD. Regla práctica: el descuento máximo sin perder margen bruto es el margen actual de cada variante; por ejemplo, con 30% sobre V-076 el precio queda en 35 USD con margen ~46%. No he calculado el total del inventario parado. Recomiendo confirmar umbral de margen mínimo antes de fijar descuentos.</p>
+              </div>
+              <div class="metrics-strip">
+                <div><span>Input</span><strong>53,393</strong></div>
+                <div><span>Output</span><strong>6,166</strong></div>
+                <div><span>Total tok</span><strong>59,559</strong></div>
+                <div><span>Sin fuga corte</span><strong>Sí</strong></div>
+              </div>
+              <details class="tech-details">
+                <summary>Ver consultas SQL intentadas (5)</summary>
+                <ul class='tool-list'><li><code>SELECT table_name FROM information_schema.tables WHERE table_schema = &#x27;main&#x27; ORDER BY table_name</code></li><li><code>SELECT table_name, column_name, data_type FROM information_schema.columns (inventario, catálogo, shopify)</code></li><li><code>SELECT min/max snapshot_date FROM fulfillment_inventory_snapshots</code></li><li><code>SELECT ranking de stock por variante con ventas 90d y margen (fulfillment_inventory_snapshots, shopify_order_lines, shopify_orders)</code></li><li><code>SELECT cobertura y margen por variante (catalog_variant_mapping)</code></li></ul>
+              </details>
+            </div>
+          </div>
+
+          <div class="card-actions">
+            <a class="action-btn lf-btn" data-lf-trace="27b43020ea53ac865a2908c7c7e97717" href="#" target="_blank" rel="noopener">
+              🔍 Traza Con Ontología (Langfuse)
+            </a>
+            <a class="action-btn lf-btn-muted" data-lf-trace="2105729d14a5429c48d954ff26e146e8" href="#" target="_blank" rel="noopener">
+              🔍 Traza Sin Ontología (Langfuse)
+            </a>
+            <a class="action-btn graph-btn" data-graph-path="/graph?view=instances&amp;scope=focus&amp;cut_t=2026-11-23T18:30:00Z&amp;role=Finanzas&amp;node=politica-comercial-base" href="#" target="_blank" rel="noopener">
+              🕸️ Ver Política Comercial (piso 24%) y variantes en el grafo →
+            </a>
+          </div>
+        </article>
+        
+    </section>
+
+    <!-- Section 2: Canonical 8 Control Cases -->
+    <section id="canonicos">
+      <div class="sec-head">
+        <div class="sec-tag">Experimento A · Batería oficial contra expected.json</div>
+        <h2>2. Los 8 Casos de Control Canónicos (9 Evaluaciones A/B)</h2>
+        <p>
+          Aun dando explícitamente el ID del SKU (<code>V-001</code>), de la orden (<code>PO-00663</code>) o del reembolso (<code>81000004668</code>),
+          Claude Haiku 5.5 <strong>sin ontología</strong> solo resolvió <strong>2/9 (22.2%)</strong> (superando el 1/9 de Gemini 3.5 Flash Lite, pero fallando el 77.8% por explosión de tokens &gt;64k o fuga bitemporal).
+          <strong>Con ontología aprobó 9/9 (100%) en una sola corrida</strong> por <strong>$0.0363 USD totales</strong>.
+        </p>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th style="width:34%">Caso de Control y Enlaces Directos</th>
+              <th style="width:33%">Con Ontología (Ecommerce Ontology · 9/9 PASS)</th>
+              <th style="width:33%">Sin Ontología (text_to_sql · 2/9 PASS)</th>
+            </tr>
+          </thead>
+          <tbody>
+            
+        <tr>
+          <td>
+            <strong>Caso 1 · V-001 Compras (14:00 UTC)</strong>
+            <div class="sub-q">¿Stock vendible, cobertura y ETA vigente de V-001 / PO-DEMO-20261116 al corte 14:00?</div>
+            <div class="row-links">
+              <a class="mini-link graph-mini" data-graph-path="/graph?view=instances&amp;scope=focus&amp;cut_t=2026-11-23T14:00:00Z&amp;role=Compras&amp;node=PO-DEMO-20261116" href="#" target="_blank">🕸️ Ver nodo en Grafo</a>
+              <a class="mini-link lf-mini" data-lf-trace="41c3ea4833d25f410371d09dde912489" href="#" target="_blank">🔍 Langfuse Ontología</a>
+              <a class="mini-link lf-mini-muted" data-lf-trace="7f1601155b10e876550b44685e701c46" href="#" target="_blank">🔍 Langfuse SQL</a>
+            </div>
+          </td>
+          <td>
+            <span class="badge pass">PASS</span>
+            <div class="cell-num">$0.00271 USD · 9.4s</div>
+            <div class="cell-sub">18,355 in / 1,743 out · 1 citas PROV-O</div>
+            <div class="cell-note">avail=139 (exp 139), cov=20.7 (exp 20.70), eta=2026-11-27T10:00:00Z (exp 2026-11-27T10:00:00Z)</div>
+          </td>
+          <td>
+            <span class='badge fail'>FAIL</span>
+            <div class="cell-num">~$0.01231* (87,944 tok &gt;64k) · 35.2s</div>
+            <div class="cell-note">avail=None (exp 139), cov=None (exp 20.70), eta=None (exp 2026-11-27T10:00:00Z)</div>
+            <div class="cell-sub">Presupuesto de ejecucion excedido: Exceeded the total_tokens_limit of 64000 (total_tokens=87944). Consider raising the limit, or see the docs on usage limits for budget-a</div>
+          </td>
+        </tr>
+        
+
+        <tr>
+          <td>
+            <strong>Caso 1 · V-001 Compras (18:30 UTC)</strong>
+            <div class="sub-q">¿Stock vendible, cobertura y ETA vigente de V-001 / PO-DEMO-20261116 tras el delta 18:30?</div>
+            <div class="row-links">
+              <a class="mini-link graph-mini" data-graph-path="/graph?view=instances&amp;scope=delta&amp;cut_t=2026-11-23T18:30:00Z&amp;role=Compras&amp;node=PO-DEMO-20261116" href="#" target="_blank">🕸️ Ver nodo en Grafo</a>
+              <a class="mini-link lf-mini" data-lf-trace="f18a3cebb66659d5db2ee46b23982d00" href="#" target="_blank">🔍 Langfuse Ontología</a>
+              <a class="mini-link lf-mini-muted" data-lf-trace="984266a1f43d49c2268d6ef3a41dc2f5" href="#" target="_blank">🔍 Langfuse SQL</a>
+            </div>
+          </td>
+          <td>
+            <span class="badge pass">PASS</span>
+            <div class="cell-num">$0.00361 USD · 13.8s</div>
+            <div class="cell-sub">20,654 in / 3,080 out · 3 citas PROV-O</div>
+            <div class="cell-note">avail=137 (exp 137), cov=20.4 (exp 20.40), eta=2026-12-03T10:00:00Z (exp 2026-12-03T10:00:00Z)</div>
+          </td>
+          <td>
+            <span class='badge fail'>FAIL</span>
+            <div class="cell-num">~$0.01202* (85,892 tok &gt;64k) · 22.2s</div>
+            <div class="cell-note">avail=None (exp 137), cov=None (exp 20.40), eta=None (exp 2026-12-03T10:00:00Z)</div>
+            <div class="cell-sub">Presupuesto de ejecucion excedido: Exceeded the total_tokens_limit of 64000 (total_tokens=85892). Consider raising the limit, or see the docs on usage limits for budget-a</div>
+          </td>
+        </tr>
+        
+
+        <tr>
+          <td>
+            <strong>Caso 2 · Reembolso tardío 81000004668</strong>
+            <div class="sub-q">¿En qué corte entra el reembolso Shopify 81000004668 del pedido 61000044156?</div>
+            <div class="row-links">
+              <a class="mini-link graph-mini" data-graph-path="/graph?view=instances&amp;scope=delta&amp;cut_t=2026-11-23T18:30:00Z&amp;role=Finanzas&amp;node=refund-81000004668" href="#" target="_blank">🕸️ Ver nodo en Grafo</a>
+              <a class="mini-link lf-mini" data-lf-trace="22c110f54f4cffcb5d8204e12c247d46" href="#" target="_blank">🔍 Langfuse Ontología</a>
+              <a class="mini-link lf-mini-muted" data-lf-trace="0b7cae897ebb41e82f8154d722475fd6" href="#" target="_blank">🔍 Langfuse SQL</a>
+            </div>
+          </td>
+          <td>
+            <span class="badge pass">PASS</span>
+            <div class="cell-num">$0.00478 USD · 17.3s</div>
+            <div class="cell-sub">31,720 in / 3,210 out · 1 citas PROV-O</div>
+            <div class="cell-note">14:00 count=0, 18:30 count=1 (exp 152900 minor)</div>
+          </td>
+          <td>
+            <span class='badge pass'>PASS</span>
+            <div class="cell-num">$0.00682 (39,821 in / 5,677 out) · 29.4s</div>
+            <div class="cell-note">sql baseline: 14:00_leak_free=True, 18:30_has_amt=True, status=ok/ok</div>
+            <div class="cell-sub">El reembolso gid://shopify/Refund/81000004668 del pedido gid://shopify/Order/61000044156 (#61000044156) no se puede incluir en el corte 2026-11-23T14:00:00Z. Su known_at </div>
+          </td>
+        </tr>
+        
+
+        <tr>
+          <td>
+            <strong>Caso 3 · Buen Fin MX 2025 vs. 2026</strong>
+            <div class="sub-q">¿Qué cambió en la contribución de México entre Buen Fin 2025 y 2026?</div>
+            <div class="row-links">
+              <a class="mini-link graph-mini" data-graph-path="/graph?view=instances&amp;scope=focus&amp;cut_t=2026-11-23T18:30:00Z&amp;role=Finanzas&amp;node=surcharge-CARRIER-PEAK-DEMO" href="#" target="_blank">🕸️ Ver nodo en Grafo</a>
+              <a class="mini-link lf-mini" data-lf-trace="863d0fdcc5b2d15862ee521109c108d0" href="#" target="_blank">🔍 Langfuse Ontología</a>
+              <a class="mini-link lf-mini-muted" data-lf-trace="693759797da1235b04adfe716c0d81cd" href="#" target="_blank">🔍 Langfuse SQL</a>
+            </div>
+          </td>
+          <td>
+            <span class="badge pass">PASS</span>
+            <div class="cell-num">$0.00424 USD · 17.4s</div>
+            <div class="cell-sub">22,896 in / 3,898 out · 3 citas PROV-O</div>
+            <div class="cell-note">2025=2297134.0 (exp 2297134), 2026=1921454.0 (exp 1921454)</div>
+          </td>
+          <td>
+            <span class='badge fail'>FAIL</span>
+            <div class="cell-num">$0.00000 (0 in / 0 out) · 12.8s</div>
+            <div class="cell-note">sql baseline: has_2025=False, has_2026=False, status=denied</div>
+            <div class="cell-sub">Acceso denegado durante ejecucion: Solo se permiten consultas SELECT de solo lectura sobre tablas Silver autorizadas.</div>
+          </td>
+        </tr>
+        
+
+        <tr>
+          <td>
+            <strong>Caso 4 · Caja BILL-01608 vs. Amazon MX</strong>
+            <div class="sub-q">¿Puede la próxima liquidación estimada de Amazon MX cubrir BILL-01608 a tiempo?</div>
+            <div class="row-links">
+              <a class="mini-link graph-mini" data-graph-path="/graph?view=instances&amp;scope=focus&amp;cut_t=2026-11-23T18:30:00Z&amp;role=Finanzas&amp;node=bill-BILL-01608" href="#" target="_blank">🕸️ Ver nodo en Grafo</a>
+              <a class="mini-link lf-mini" data-lf-trace="9b719dfdb8f4673995a7262969b28d6f" href="#" target="_blank">🔍 Langfuse Ontología</a>
+              <a class="mini-link lf-mini-muted" data-lf-trace="722bbd5cf862bf72a85add1c8394a29f" href="#" target="_blank">🔍 Langfuse SQL</a>
+            </div>
+          </td>
+          <td>
+            <span class="badge pass">PASS</span>
+            <div class="cell-num">$0.00289 USD · 9.9s</div>
+            <div class="cell-sub">20,242 in / 1,735 out · 0 citas PROV-O</div>
+            <div class="cell-note">bill=BILL-01608 due=2026-11-25 est=2026-11-27T15:00:00Z</div>
+          </td>
+          <td>
+            <span class='badge pass'>PASS</span>
+            <div class="cell-num">$0.00305 (16,027 in / 2,898 out) · 15.0s</div>
+            <div class="cell-note">sql baseline: has_bill=True, has_due=True, has_est=True, status=ok</div>
+            <div class="cell-sub">No a tiempo. La liquidación estimada más reciente de amazon-mx (delta del 2026-11-23 18:30Z) espera 1,464,080 centavos USD (14,640.80 USD) el 2026-11-27T15:00Z. BILL-0160</div>
+          </td>
+        </tr>
+        
+
+        <tr>
+          <td>
+            <strong>Caso 5 · PO-00663 dos facturas USD 937.20</strong>
+            <div class="sub-q">¿Por qué hay dos facturas por USD 937.20 en PO-00663 y cuál estaba pendiente en cada corte?</div>
+            <div class="row-links">
+              <a class="mini-link graph-mini" data-graph-path="/graph?view=instances&amp;scope=focus&amp;cut_t=2026-11-23T18:30:00Z&amp;role=Finanzas&amp;node=bill-BILL-00712" href="#" target="_blank">🕸️ Ver nodo en Grafo</a>
+              <a class="mini-link lf-mini" data-lf-trace="6def7ddb8e8911cd1b2851d31fbd5142" href="#" target="_blank">🔍 Langfuse Ontología</a>
+              <a class="mini-link lf-mini-muted" data-lf-trace="bffd7f480cd30df0a4d3c1f6d816c6c9" href="#" target="_blank">🔍 Langfuse SQL</a>
+            </div>
+          </td>
+          <td>
+            <span class="badge pass">PASS</span>
+            <div class="cell-num">$0.00657 USD · 21.9s</div>
+            <div class="cell-sub">42,823 in / 4,581 out · 2 citas PROV-O</div>
+            <div class="cell-note">BILL-00712 bal 14:00=93720 -&gt; 18:30=0 (n=2)</div>
+          </td>
+          <td>
+            <span class='badge fail'>FAIL</span>
+            <div class="cell-num">$0.01375 (92,763 in / 8,956 out) · 44.9s</div>
+            <div class="cell-note">sql baseline: 14:00_leak_free=False, 18:30_has_payment=True, status=ok/ok</div>
+            <div class="cell-sub">Las dos facturas de USD 937.20 (BILL-00706 y BILL-00712, proveedor SUP-FILO) son dos facturas parciales por dos recepciones de 66 unidades cada una de PO-00663 (132 unida</div>
+          </td>
+        </tr>
+        
+
+        <tr>
+          <td>
+            <strong>Caso 6 · META-2026-11 + Fletes + RBAC Soporte</strong>
+            <div class="sub-q">Conciliación Meta, fletes USD 7.35 y lente de solo lectura para Soporte (bloqueando COGS)</div>
+            <div class="row-links">
+              <a class="mini-link graph-mini" data-graph-path="/graph?view=instances&amp;scope=delta&amp;cut_t=2026-11-23T18:30:00Z&amp;role=Finanzas&amp;node=flete-RET-81000004472" href="#" target="_blank">🕸️ Ver nodo en Grafo</a>
+              <a class="mini-link lf-mini" data-lf-trace="750369659f2fec5d64b83acb76d4da01" href="#" target="_blank">🔍 Langfuse Ontología</a>
+              <a class="mini-link lf-mini-muted" data-lf-trace="2ca4cbe92d909fa72d02dda9960df0d2" href="#" target="_blank">🔍 Langfuse SQL</a>
+            </div>
+          </td>
+          <td>
+            <span class="badge pass">PASS</span>
+            <div class="cell-num">$0.00601 USD · 33.4s</div>
+            <div class="cell-sub">37,001 in / 4,612 out · 3 citas PROV-O</div>
+            <div class="cell-note">META=337114.0, fletes=2, sop=ok/denied</div>
+          </td>
+          <td>
+            <span class='badge fail'>FAIL</span>
+            <div class="cell-num">$0.00669 (45,087 in / 4,363 out) · 43.3s</div>
+            <div class="cell-note">sql baseline: has_3371.14=False, has_7.35=False, sop=ok/denied</div>
+            <div class="cell-sub">Presupuesto de ejecucion excedido: Exceeded the total_tokens_limit of 64000 (total_tokens=65026). Consider raising the limit, or see the docs on usage limits for budget-a</div>
+          </td>
+        </tr>
+        
+
+        <tr>
+          <td>
+            <strong>Caso 7 · Auditoría contractual 3PL-US</strong>
+            <div class="sub-q">Audita las facturas 3PL-US contra el tarifario contratado y dime cuánto reclamar</div>
+            <div class="row-links">
+              <a class="mini-link graph-mini" data-graph-path="/graph?view=instances&amp;scope=focus&amp;cut_t=2026-11-23T14:00:00Z&amp;role=Finanzas&amp;node=disputa-3pl-oversize-nov2026" href="#" target="_blank">🕸️ Ver nodo en Grafo</a>
+              <a class="mini-link lf-mini" data-lf-trace="e49499a593b00a804ee892dd7f2c34b8" href="#" target="_blank">🔍 Langfuse Ontología</a>
+              <a class="mini-link lf-mini-muted" data-lf-trace="9415689b69616f3eb67df6b84ddd19d6" href="#" target="_blank">🔍 Langfuse SQL</a>
+            </div>
+          </td>
+          <td>
+            <span class="badge pass">PASS</span>
+            <div class="cell-num">$0.00362 USD · 13.5s</div>
+            <div class="cell-sub">23,101 in / 2,614 out · 1 citas PROV-O</div>
+            <div class="cell-note">lines=64 (exp 64), cents=25860.0 (exp 25860)</div>
+          </td>
+          <td>
+            <span class='badge fail'>FAIL</span>
+            <div class="cell-num">~$0.01141* (81,486 tok &gt;64k) · 17.0s</div>
+            <div class="cell-note">sql baseline: has_258.60=False, has_64=True, status=error</div>
+            <div class="cell-sub">Presupuesto de ejecucion excedido: Exceeded the total_tokens_limit of 64000 (total_tokens=81486). Consider raising the limit, or see the docs on usage limits for budget-a</div>
+          </td>
+        </tr>
+        
+
+        <tr>
+          <td>
+            <strong>Caso 8 · CRO móvil SHOP-US + V-001→V-005</strong>
+            <div class="sub-q">¿Por qué convierte mal en móvil SHOP-US y qué complemento conviene con V-001?</div>
+            <div class="row-links">
+              <a class="mini-link graph-mini" data-graph-path="/graph?view=instances&amp;scope=focus&amp;cut_t=2026-11-23T14:00:00Z&amp;role=Marketing&amp;node=hipotesis-cro-p01-movil" href="#" target="_blank">🕸️ Ver nodo en Grafo</a>
+              <a class="mini-link lf-mini" data-lf-trace="aff1376e8b00a5f91dbdc79140cc41c8" href="#" target="_blank">🔍 Langfuse Ontología</a>
+              <a class="mini-link lf-mini-muted" data-lf-trace="b62850e5f2e0b57b774b3b504a4be982" href="#" target="_blank">🔍 Langfuse SQL</a>
+            </div>
+          </td>
+          <td>
+            <span class="badge pass">PASS</span>
+            <div class="cell-num">$0.00193 USD · 10.0s</div>
+            <div class="cell-sub">8,264 in / 2,211 out · 2 citas PROV-O</div>
+            <div class="cell-note">P-01_mob=3.35% top=V-005 (175 orders)</div>
+          </td>
+          <td>
+            <span class='badge fail'>FAIL</span>
+            <div class="cell-num">$0.00464 (24,442 in / 4,392 out) · 22.3s</div>
+            <div class="cell-note">sql baseline: has_3.35=False, has_V005=False, has_175=True, status=ok</div>
+            <div class="cell-sub">En SHOP-US móvil, V-001 tiene mucho tráfico de ficha de producto (7.081 PDP vistas) pero convierte poco: 237 añadidos al carrito (3,35%) frente a 206 de 1.875 en escritor</div>
+          </td>
+        </tr>
+        
+          </tbody>
+        </table>
+      </div>
+      <p class="muted" style="font-size:0.78rem; margin-top:8px;">
+        *En la corrida canónica inicial, los 4 casos de <code>text_to_sql</code> que reventaron el límite de 64k tokens quemaron <code>320,348</code> tokens adicionales (~$0.0448 USD), llevando el costo real del baseline a ~$0.0798 USD (~2.2× más caro que <code>ontologia</code>). Tras detectarlo, <code>agent.py</code> fue actualizado para contabilizar siempre los tokens de ejecuciones abortadas por presupuesto (ya aplicado en el Experimento B).
+      </p>
+    </section>
+
+    <!-- Section 3: 16 Open Demo Questions -->
+    <section id="q16">
+      <div class="sec-head">
+        <div class="sec-tag">Cobertura completa de preguntas.md</div>
+        <h2>3. Las 16 Preguntas Abiertas de Negocio (`Q01`–`Q16` · Con Ontología)</h2>
+        <p>
+          <strong>16/16 OK (100%)</strong> sin errores <code>503</code> ni límites de tasa. Costo total: <strong>$0.0645 USD</strong> (<code>415,049</code> tokens · promedio <strong>$0.0040 USD</strong> y <strong>16.7 s</strong> por pregunta).
+          Destaca que en <code>Q01</code>, <code>Q03</code> y <code>Q06</code>, Haiku 5.5 <strong>no alucinó</strong>: señaló con honestidad qué vistas ejecutivas faltaban antes de que las agregáramos para el Experimento B.
+        </p>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>ID / Rol</th>
+              <th>Pregunta y Respuesta (desplegable con tools)</th>
+              <th>Resultado y Costo</th>
+              <th>Traza Fría</th>
+            </tr>
+          </thead>
+          <tbody>
+            
+        <tr>
+          <td><strong>Q01</strong><br/><span class="role-pill">Finanzas</span></td>
+          <td>
+            <div class="q16-q">¿Qué cambió desde ayer y qué tres asuntos requieren mi atención hoy?</div>
+            <details class="tech-details">
+              <summary>Ver respuesta completa + 13 tools</summary>
+              <p class="q16-ans">Las herramientas solo permiten consultar el corte T (2026-11-23 18:30 UTC), por lo que no tengo una foto completa de ayer; los cambios verificables son los eventos con known_at dentro de la ventana de hoy: pago de BILL-00712 (USD 937.20, saldo 0 a las 18:30; estaba abierta en el corte de las 14:00), reembolso Shopify 81000004668 (conocido 16:15), flete de retorno y evento RET-81000004472 (16:28), BILL-01608 (USD 1,824.00, conocido 16:30) y la estimacion de liquidacion amazon-mx (18:30). Tres asuntos para hoy: 1) Vencimientos por USD 7,938.88 en 8 facturas al 25 nov (incluye BILL-01608), cubiertos holgadamente por Checking (USD 1,776,679.73); la liquidacion amazon-mx de USD 14,640.80 (27 nov) es estimacion, no deposito. 2) Buen Fin MX 2026 cierra en USD 19,214.54 de contribucion consolidada vs USD 22,971.34 en 2025 (-USD 3,756.80, -16.4%): Shop-MX cae USD 2,916.49 con mercancia casi plana, Amazon MX sube USD 1,300.35, y el recargo agregado CARRIER-PEAK-DEMO de USD 1,824.00 se resta una sola vez. 3) Devoluciones: reembolso 81000004668 por MXN 1,529.00 (USD 84.22, sin reincorporacion a inventario) y RET-81000004472 por USD 57.04 con dictamen revisar_excepcion (TKT-00184, entrega tardia); cada flete de retorno (USD 7.35) se mantiene separado del reembolso. Conciliaciones cerradas sin diferencia: META-2026-11 (USD 3,371.14, diferencia 0.00) y PO-00663 con dos facturas distintas (R-00706/BILL-00706 y R-00712/BILL-00712) sin saldo abierto.</p>
+              <ul class='tool-list'><li><code>query_gold_metric(flujo_caja_vencimiento)</code></li><li><code>query_gold_metric(conciliacion_po_facturas)</code></li><li><code>query_gold_metric(reembolso_al_corte, entity_id=81000004668)</code></li><li><code>query_gold_metric(conciliacion_medios_meta)</code></li><li><code>query_gold_metric(eventos_devolucion)</code></li><li><code>query_gold_metric(puente_buen_fin_mx)</code></li><li><code>query_rdf_graph(caja_y_estimaciones)</code></li><li><code>query_rdf_graph(cadena_po_recepciones)</code></li><li><code>query_rdf_graph(reembolso_corte, entity_id=81000004668)</code></li><li><code>lookup_evidence(ev-settlement-est-amz-mx-corte-20261123T1830Z)</code></li><li><code>lookup_evidence(ev-bill-BILL-00706-corte-20261123T1830Z)</code></li><li><code>lookup_evidence(ev-bill-BILL-00712-corte-20261123T1830Z)</code></li><li><span class='muted'>+1 llamadas adicionales...</span></li></ul>
+            </details>
+          </td>
+          <td class="nowrap">
+            <span class="badge pass">OK</span><br/>
+            <span class="cell-num">$0.00665</span><br/>
+            <span class="cell-sub">33,124 in / 6,671 out</span><br/>
+            <span class="cell-sub">28.8s · 4 citas</span>
+          </td>
+          <td class="nowrap">
+            <a class="mini-link lf-mini" data-lf-trace="fa8a957bf1704a67e4b1eadd8ef7f91b" href="#" target="_blank">🔍 Ver traza</a>
+          </td>
+        </tr>
+        
+
+        <tr>
+          <td><strong>Q02</strong><br/><span class="role-pill">Finanzas</span></td>
+          <td>
+            <div class="q16-q">¿Por qué vendimos más y nos quedó menos dinero durante Buen Fin en México?</div>
+            <details class="tech-details">
+              <summary>Ver respuesta completa + 5 tools</summary>
+              <p class="q16-ans">Buen Fin MX 2026 (13-17 nov, madurado al corte) vendió más mercancía neta de devoluciones (USD 45,828.62 vs USD 43,438.64, +USD 2,389.98, +5.5%) pero la contribución consolidada cayó de USD 22,971.34 a USD 19,214.54 (-USD 3,756.80, -16.4%). Las causas son: (1) recargo logístico agregado CARRIER-PEAK-DEMO de USD 1,824.00 en la ruta SHOP-MX, que no existía en 2025; (2) caída de la contribución de SHOP-MX de USD 19,186.45 a USD 16,269.96 (-USD 2,916.49), con menos pedidos (323 a 303) y menor margen (62.9% a 53.5%); (3) mayor gasto de medios de USD 1,126.42 a USD 1,443.08 (+USD 316.66); y (4) un cambio de mezcla hacia AMZ-MX-REMOTE, que aportó +USD 1,300.35 de contribución con 173 pedidos (vs 147) y margen de 40.3%, parcialmente compensando lo anterior. Esto es contribución del vendedor, no saldo bancario; no hay cifra de caja confirmada en esta consulta.</p>
+              <ul class='tool-list'><li><code>query_gold_metric(puente_buen_fin_mx)</code></li><li><code>query_rdf_graph(recargo_ruta)</code></li><li><code>lookup_evidence(ev-carrier-invoice-p1-corte-20261123T1830Z)</code></li><li><code>lookup_evidence(ev-email-3pl-peak-sla-corte-20261123T1830Z)</code></li><li><code>lookup_evidence(ev-surcharge-carrier-peak-corte-20261123T1830Z)</code></li></ul>
+            </details>
+          </td>
+          <td class="nowrap">
+            <span class="badge pass">OK</span><br/>
+            <span class="cell-num">$0.00431</span><br/>
+            <span class="cell-sub">24,117 in / 3,793 out</span><br/>
+            <span class="cell-sub">17.0s · 3 citas</span>
+          </td>
+          <td class="nowrap">
+            <a class="mini-link lf-mini" data-lf-trace="52b7c8191b78d099831e6a8be56eb4b9" href="#" target="_blank">🔍 Ver traza</a>
+          </td>
+        </tr>
+        
+
+        <tr>
+          <td><strong>Q03</strong><br/><span class="role-pill">Finanzas</span></td>
+          <td>
+            <div class="q16-q">¿Cuál es nuestro producto estrella y dónde conviene seguir impulsándolo en Buen Fin?</div>
+            <details class="tech-details">
+              <summary>Ver respuesta completa + 7 tools</summary>
+              <p class="q16-ans">No hay un ranking de ventas por SKU en las métricas disponibles, así que el &#x27;producto estrella&#x27; se infiere de la afinidad poscompra y del tráfico: V-001 (P-01) es el ancla, con V-005 Collar Albor (P-02) como principal complemento (175 pedidos compartidos). Para Buen Fin, el cohorte MX no desglosa por producto. Por ruta, SHOP-MX bajó de USD 19,186.45 (2025) a USD 16,269.96 (2026) de contribución, con 303 pedidos contra 323, y el recargo CARRIER-PEAK-DEMO de USD 1,824.00 cae sobre esa ruta. AMZ-MX-REMOTE subió de USD 4,911.31 a USD 6,211.66 con 173 pedidos contra 147. Donde más conviene empujar V-001 es en la ficha móvil de SHOP-US (ficha a carrito 3.35% frente a 8.55% de pares móviles), que es la fuga más clara; en MX, un piloto controlado de bundle V-001 + V-005 en SHOP-MX es razonable, pero requiere aprobación humana y prueba A/B. Antes de aumentar tráfico en SHOP-MX conviene considerar el riesgo de tránsito de hasta 10 días.</p>
+              <ul class='tool-list'><li><code>query_gold_metric(puente_buen_fin_mx)</code></li><li><code>query_gold_metric(embudo_cro_movil)</code></li><li><code>query_gold_metric(afinidad_poscompra)</code></li><li><code>query_rdf_graph(recargo_ruta)</code></li><li><code>lookup_evidence(ev-carrier-invoice-p1-corte-20261123T1830Z)</code></li><li><code>lookup_evidence(ev-email-3pl-peak-sla-corte-20261123T1830Z)</code></li><li><code>lookup_evidence(ev-surcharge-carrier-peak-corte-20261123T1830Z)</code></li></ul>
+            </details>
+          </td>
+          <td class="nowrap">
+            <span class="badge pass">OK</span><br/>
+            <span class="cell-num">$0.00492</span><br/>
+            <span class="cell-sub">27,040 in / 4,425 out</span><br/>
+            <span class="cell-sub">20.9s · 3 citas</span>
+          </td>
+          <td class="nowrap">
+            <a class="mini-link lf-mini" data-lf-trace="e936ba016621579557015d0b2bcf9c3b" href="#" target="_blank">🔍 Ver traza</a>
+          </td>
+        </tr>
+        
+
+        <tr>
+          <td><strong>Q04</strong><br/><span class="role-pill">Finanzas</span></td>
+          <td>
+            <div class="q16-q">¿Cómo vamos frente a las metas y qué decisiones de caja requieren atención esta semana?</div>
+            <details class="tech-details">
+              <summary>Ver respuesta completa + 17 tools</summary>
+              <p class="q16-ans">Caja no es restricción: Checking 100 suma USD 1,776,679.73 frente a USD 7,938.88 en 8 facturas abiertas con vencimiento al 25 nov. La decision inmediata es pagar BILL-01608 (USD 1,824.00, recargo CARRIER-PEAK-DEMO) antes del 25 nov. Buen Fin MX 2026 cierra en USD 19,214.54 consolidado, 16.4% (USD 3,756.80) abajo de 2025; la caida se explica por SHOP-MX (-2,916.49), el recargo (-1,824.00) y mas media (-316.66), compensados parcialmente por AMZ-MX (+1,300.35). Las metas numericas de Finanzas no estan disponibles en las herramientas del corte, por lo que el avance contra meta queda pendiente. Conciliaciones: META-2026-11 cuadra al centavo (USD 3,371.14), PO-00663 tiene dos facturas distintas pagadas (BILL-00706 y BILL-00712, la segunda pagada un dia despues de su vencimiento), y el reembolso 81000004668 (USD 84.22, NO_RESTOCK) esta visible al corte. La estimacion de liquidacion amazon-mx (USD 14,640.80, 27 nov) es estimacion y no se suma al saldo bancario.</p>
+              <ul class='tool-list'><li><code>query_gold_metric:flujo_caja_vencimiento</code></li><li><code>query_gold_metric:puente_buen_fin_mx</code></li><li><code>query_gold_metric:conciliacion_medios_meta</code></li><li><code>query_gold_metric:reembolso_al_corte</code></li><li><code>query_gold_metric:conciliacion_po_facturas</code></li><li><code>query_gold_metric:eventos_devolucion</code></li><li><code>query_rdf_graph:caja_y_estimaciones</code></li><li><code>query_rdf_graph:recargo_ruta</code></li><li><code>query_rdf_graph:reembolso_corte</code></li><li><code>query_rdf_graph:cadena_po_recepciones</code></li><li><code>lookup_evidence:ev-settlement-est-amz-mx-corte-20261123T1830Z</code></li><li><code>lookup_evidence:ev-carrier-invoice-p1-corte-20261123T1830Z</code></li><li><span class='muted'>+5 llamadas adicionales...</span></li></ul>
+            </details>
+          </td>
+          <td class="nowrap">
+            <span class="badge pass">OK</span><br/>
+            <span class="cell-num">$0.00742</span><br/>
+            <span class="cell-sub">37,087 in / 7,419 out</span><br/>
+            <span class="cell-sub">30.8s · 7 citas</span>
+          </td>
+          <td class="nowrap">
+            <a class="mini-link lf-mini" data-lf-trace="3fe441f801226df28c8e178c27989e55" href="#" target="_blank">🔍 Ver traza</a>
+          </td>
+        </tr>
+        
+
+        <tr>
+          <td><strong>Q05</strong><br/><span class="role-pill">Finanzas</span></td>
+          <td>
+            <div class="q16-q">¿Qué nos deja más en Buen Fin por la misma variante enviada a México, Shopify o Amazon.mx?</div>
+            <details class="tech-details">
+              <summary>Ver respuesta completa + 5 tools</summary>
+              <p class="q16-ans">Shopify MX (SHOP-MX) deja más contribución absoluta y por pedido en Buen Fin 2026: USD 16,269.96 en 303 pedidos (USD 53.70/pedido, 53.5% sobre mercancía neta de reembolsos) frente a Amazon.mx (AMZ-MX-REMOTE) con USD 6,211.66 en 173 pedidos (USD 35.90/pedido, 40.4%). Aviso: el desglose de la herramienta es por canal, no por variante; no hay cifra separada para la misma variante. El recargo CARRIER-PEAK-DEMO (USD 1,824.00) está registrado en ruta SHOP-MX y se resta solo en el consolidado; aun asignándolo completo a Shopify, Shopify (USD 14,445.96, 47.5%) sigue por encima de Amazon.mx. Tendencia contraria: Shopify cae 15.2% vs 2025 y Amazon.mx sube 26.5%.</p>
+              <ul class='tool-list'><li><code>query_gold_metric(puente_buen_fin_mx)</code></li><li><code>query_rdf_graph(recargo_ruta)</code></li><li><code>lookup_evidence(ev-carrier-invoice-p1-corte-20261123T1830Z)</code></li><li><code>lookup_evidence(ev-email-3pl-peak-sla-corte-20261123T1830Z)</code></li><li><code>lookup_evidence(ev-surcharge-carrier-peak-corte-20261123T1830Z)</code></li></ul>
+            </details>
+          </td>
+          <td class="nowrap">
+            <span class="badge pass">OK</span><br/>
+            <span class="cell-num">$0.00420</span><br/>
+            <span class="cell-sub">24,039 in / 3,584 out</span><br/>
+            <span class="cell-sub">16.3s · 3 citas</span>
+          </td>
+          <td class="nowrap">
+            <a class="mini-link lf-mini" data-lf-trace="21089861811b91336fe5bb6701c1291d" href="#" target="_blank">🔍 Ver traza</a>
+          </td>
+        </tr>
+        
+
+        <tr>
+          <td><strong>Q06</strong><br/><span class="role-pill">Finanzas</span></td>
+          <td>
+            <div class="q16-q">¿Qué canal o campaña publicitaria Meta se deterioró más y cómo concilia META-2026-11?</div>
+            <details class="tech-details">
+              <summary>Ver respuesta completa + 1 tools</summary>
+              <p class="q16-ans">META-2026-11 (BILL-01557) concilia al centavo: gasto diario meta-us USD 1,348.70 + meta-mx USD 2,022.44 = USD 3,371.14, igual al total de la factura, con diferencia USD 0.00. No es posible identificar qué canal o campaña Meta se deterioró más: la herramienta de conciliación solo entrega totales por mercado y periodo, sin serie por campaña ni métricas de desempeño (CTR, CPA, ROAS) con histórico comparable. Ese dato queda pendiente.</p>
+              <ul class='tool-list'><li><code>query_gold_metric(conciliacion_medios_meta, entity_id=taller-brumaveta)</code></li></ul>
+            </details>
+          </td>
+          <td class="nowrap">
+            <span class="badge pass">OK</span><br/>
+            <span class="cell-num">$0.00200</span><br/>
+            <span class="cell-sub">11,964 in / 1,615 out</span><br/>
+            <span class="cell-sub">9.0s · 1 citas</span>
+          </td>
+          <td class="nowrap">
+            <a class="mini-link lf-mini" data-lf-trace="5ff4815130e01c983779344c0d81d3ad" href="#" target="_blank">🔍 Ver traza</a>
+          </td>
+        </tr>
+        
+
+        <tr>
+          <td><strong>Q07</strong><br/><span class="role-pill">Finanzas</span></td>
+          <td>
+            <div class="q16-q">¿Qué devoluciones nos cuestan más, qué cargos violan nuestra política y qué producto revisar?</div>
+            <details class="tech-details">
+              <summary>Ver respuesta completa + 7 tools</summary>
+              <p class="q16-ans">Devoluciones: solo hay 2 eventos visibles al corte. La de mayor costo es RET-81000004668 (SHOP-MX, V-012, segmento retail, daño reportado, NO_RESTOCK): reembolso USD 84.22 (MXN 1,529.00) mas flete de retorno USD 7.35, total USD 91.57 con la unidad no reincorporada. La segunda es RET-81000004472 (SHOP-MX, V-029, reseller, retraso de entrega, 1 unidad reincorporada): reembolso USD 57.04 (MXN 1,034.24) mas flete USD 7.35, total USD 64.39, marcada revisar_excepcion. Cargos que violan la politica contractual 3PL-US: USD 258.60 disputables en 64 lineas (2026-11-01 a 2026-11-12), de los cuales USD 243.60 son sobrepeso mal calibrado en 58 lineas con peso real maximo 167 g (el umbral contractual es 300 g) y USD 15.00 son tarifas de pick en 6 pedidos cancelados (contractual USD 0.00). Todas estan detectadas pero no acreditadas: falta reclamo y credito via SUP-3PL-US. Producto a revisar: V-076 Aretes Ceniza, inventario envejecido de 522 uds (USD 9,829.26 al costo estandar), ultimo despacho 2026-10-18, sin ritmo observable. Para P-02 el riesgo es de facturacion 3PL (sobrepeso) mas que de producto.</p>
+              <ul class='tool-list'><li><code>query_gold_metric:eventos_devolucion</code></li><li><code>query_gold_metric:auditoria_3pl_resumen</code></li><li><code>query_gold_metric:stock_envejecido</code></li><li><code>query_rdf_graph:disputas_3pl</code></li><li><code>query_rdf_graph:reembolso_corte</code></li><li><code>lookup_evidence:ev-3pl-rate-card-corte-20261123T1830Z</code></li><li><code>lookup_evidence:ev-refund-81000004668-corte-20261123T1830Z</code></li></ul>
+            </details>
+          </td>
+          <td class="nowrap">
+            <span class="badge pass">OK</span><br/>
+            <span class="cell-num">$0.00476</span><br/>
+            <span class="cell-sub">27,767 in / 3,970 out</span><br/>
+            <span class="cell-sub">18.4s · 2 citas</span>
+          </td>
+          <td class="nowrap">
+            <a class="mini-link lf-mini" data-lf-trace="632a80b070deefb27f3399534366c85b" href="#" target="_blank">🔍 Ver traza</a>
+          </td>
+        </tr>
+        
+
+        <tr>
+          <td><strong>Q08</strong><br/><span class="role-pill">Compras</span></td>
+          <td>
+            <div class="q16-q">¿Qué variantes como V-001 podrían agotarse antes de recibir PO-DEMO-20261116 y qué promoción queda expuesta?</div>
+            <details class="tech-details">
+              <summary>Ver respuesta completa + 7 tools</summary>
+              <p class="q16-ans">V-001 (Pulsera Órbita, BRV-001, pool FBA-US) no se agota antes de la llegada de PO-DEMO-20261116: stock vendible 137 uds (on_hand 141 - committed 4), ritmo 7d 6.7143 uds/día y cobertura 20.4 días, frente a una ETA revisada al 3 de diciembre de 2026 10:00 UTC (~9.65 días desde el corte). Se proyecta un stock de ~72 uds al momento de la llegada; el agotamiento estimado sería hacia el 14 de diciembre de 2026 si no entra reposición. La PO es de 120 uds (SUP-FILO), con estado eta_updated. Solo se pudo verificar V-001: no hay herramienta de Compras que liste otras variantes en riesgo, así que ese punto queda pendiente. La promoción expuesta no se pudo confirmar: la métrica gold_promociones_expuestas_cuts no está disponible para este rol, así que queda pendiente. Como riesgo, el proveedor anunció que el MOQ de V-001 sube de 120 a 150 uds para el lote de diciembre, con +4% de costo unitario; esto aplica al siguiente pedido, no a PO-DEMO-20261116.</p>
+              <ul class='tool-list'><li><code>query_gold_metric(stock_vendible, V-001)</code></li><li><code>query_gold_metric(cobertura_dias, V-001)</code></li><li><code>query_gold_metric(reposicion_abierta, PO-DEMO-20261116)</code></li><li><code>query_rdf_graph(po_revision_evidencia)</code></li><li><code>lookup_evidence(ev-PO-DEMO-20261116-csv-corte-20261123T1830Z)</code></li><li><code>lookup_evidence(ev-email-supplier-v001-corte-20261123T1830Z)</code></li><li><code>lookup_evidence(ev-supplier-eta-update-p1-corte-20261123T1830Z)</code></li></ul>
+            </details>
+          </td>
+          <td class="nowrap">
+            <span class="badge pass">OK</span><br/>
+            <span class="cell-num">$0.00400</span><br/>
+            <span class="cell-sub">20,901 in / 3,826 out</span><br/>
+            <span class="cell-sub">17.4s · 3 citas</span>
+          </td>
+          <td class="nowrap">
+            <a class="mini-link lf-mini" data-lf-trace="cecdefe749ce25b99eec145e6818b411" href="#" target="_blank">🔍 Ver traza</a>
+          </td>
+        </tr>
+        
+
+        <tr>
+          <td><strong>Q09</strong><br/><span class="role-pill">Compras</span></td>
+          <td>
+            <div class="q16-q">Si impulsamos la pulsera V-001 en Amazon México, ¿qué disponibilidad quedaría para Amazon Estados Unidos?</div>
+            <details class="tech-details">
+              <summary>Ver respuesta completa + 8 tools</summary>
+              <p class="q16-ans">V-001 (Pulsera Órbita, BRV-001) tiene 137 uds vendibles al corte, en un grupo físico compartido FBA-US que sirve tanto a AMZ-US como a AMZ-MX-REMOTE. No hay inventario separado para México, así que cada unidad vendida en MX sale del mismo stock que quedaría para US: la disponibilidad para US es 137 menos lo que se venda en MX. El herramienta no entrega un reparto por ruta, por lo que la cifra exacta para US queda pendiente. Como estimación de proyección (1.5x sobre el ritmo total, no solo MX), el stock llegaría a ~40 uds justo antes de la ETA del 3 dic, sin agotamiento antes de la llegada de 120 uds de PO-DEMO-20261116; la cobertura bajaría a 13.6 días con agotamiento proyectado el 7 dic, cuatro días después de la ETA. Riesgo: la ETA es provisional y el lote de diciembre sube a MOQ 150 con +4% de costo unitario.</p>
+              <ul class='tool-list'><li><code>query_gold_metric(stock_vendible, V-001)</code></li><li><code>query_gold_metric(cobertura_dias, V-001)</code></li><li><code>query_gold_metric(reposicion_abierta, V-001)</code></li><li><code>query_rdf_graph(po_revision_evidencia)</code></li><li><code>lookup_evidence(ev-PO-DEMO-20261116-csv-corte-20261123T1830Z)</code></li><li><code>lookup_evidence(ev-email-supplier-v001-corte-20261123T1830Z)</code></li><li><code>lookup_evidence(ev-supplier-eta-update-p1-corte-20261123T1830Z)</code></li><li><code>simulate_scenario(v001_demand_lift, AMZ-MX-REMOTE, 1.5)</code></li></ul>
+            </details>
+          </td>
+          <td class="nowrap">
+            <span class="badge pass">OK</span><br/>
+            <span class="cell-num">$0.00443</span><br/>
+            <span class="cell-sub">21,504 in / 4,556 out</span><br/>
+            <span class="cell-sub">21.3s · 3 citas</span>
+          </td>
+          <td class="nowrap">
+            <a class="mini-link lf-mini" data-lf-trace="59526cd31049ec84b7c4a40e1d9f9e8c" href="#" target="_blank">🔍 Ver traza</a>
+          </td>
+        </tr>
+        
+
+        <tr>
+          <td><strong>Q10</strong><br/><span class="role-pill">Finanzas</span></td>
+          <td>
+            <div class="q16-q">¿Qué descuento, bundle o subsidio de envío podría ofrecer en V-076 sin bajar del piso de contribución?</div>
+            <details class="tech-details">
+              <summary>Ver respuesta completa + 4 tools</summary>
+              <p class="q16-ans">V-076 (Aretes Ceniza, BRV-076) tiene 522 uds (USD 9,829.26 a costo estandar) y sin ritmo observable: ultimo despacho 2026-10-18 (36 dias), 0 despachos en 7d. Con el escenario de proyeccion en SHOP-US, 15% de descuento y subsidio USD 0 da precio neto USD 48.45 y contribucion USD 21.30 (43.96%), por encima del piso 24%. Calculo derivado con los mismos componentes del simulador (COGS 18.83, fees 1.71, logistica 6.61; precio lista 57.00): el descuento maximo sin subsidio es ~37.3% (precio neto ~USD 35.72, contribucion ~24%). Con 15% de descuento, el subsidio de envio maximo es ~USD 9.67 por unidad antes de tocar el piso. Un bundle no se pudo simular con las herramientas disponibles; queda pendiente.</p>
+              <ul class='tool-list'><li><code>query_gold_metric:stock_envejecido(V-076)</code></li><li><code>simulate_scenario:v076_clearance(V-076, discount 15%, subsidy 0, target 100)</code></li><li><code>query_rdf_graph:disputas_3pl</code></li><li><code>lookup_evidence:ev-3pl-rate-card-corte-20261123T1830Z</code></li></ul>
+            </details>
+          </td>
+          <td class="nowrap">
+            <span class="badge pass">OK</span><br/>
+            <span class="cell-num">$0.00396</span><br/>
+            <span class="cell-sub">22,522 in / 3,419 out</span><br/>
+            <span class="cell-sub">17.4s · 1 citas</span>
+          </td>
+          <td class="nowrap">
+            <a class="mini-link lf-mini" data-lf-trace="4043d23f23e9b6f763c0ea9108afcaef" href="#" target="_blank">🔍 Ver traza</a>
+          </td>
+        </tr>
+        
+
+        <tr>
+          <td><strong>Q11</strong><br/><span class="role-pill">Finanzas</span></td>
+          <td>
+            <div class="q16-q">¿Qué inventario de baja rotación (V-076) podríamos ofrecer para generar efectivo y cuándo entraría?</div>
+            <details class="tech-details">
+              <summary>Ver respuesta completa + 2 tools</summary>
+              <p class="q16-ans">V-076 (Aretes Ceniza, SKU BRV-076) tiene 522 uds disponibles (284 en 3PL-US + 238 en FBA-US), valoradas a costo estándar en USD 9,829.26. No hay ritmo observable: el último despacho fue el 2026-10-18 (36 días antes del corte) y los despachos de los últimos 7 días son 0, por lo que no hay cobertura calculable. El efectivo no está confirmado. Como proyección, un clearance en SHOP-US con 15% de descuento sobre 100 uds deja una contribución unitaria de USD 21.30 (43.96%), que cumple el piso de 24% de promotion_policy.md, con abono estimado el 2026-11-27. Ese abono depende de vender las unidades, y la velocidad de venta no es observable. Además, el net cash proyectado que reporta la simulación (USD 4,013.00) no cuadra con 100 × USD 21.30 = USD 2,130.00; debe conciliarse antes de usar cualquiera de las dos cifras.</p>
+              <ul class='tool-list'><li><code>query_gold_metric(stock_envejecido, V-076)</code></li><li><code>simulate_scenario(v076_clearance, SHOP-US, V-076, target_units=100, discount_pct=15)</code></li></ul>
+            </details>
+          </td>
+          <td class="nowrap">
+            <span class="badge pass">OK</span><br/>
+            <span class="cell-num">$0.00238</span><br/>
+            <span class="cell-sub">12,779 in / 2,205 out</span><br/>
+            <span class="cell-sub">11.5s · 0 citas</span>
+          </td>
+          <td class="nowrap">
+            <a class="mini-link lf-mini" data-lf-trace="240a31ffd387fbd148d004b0a669a617" href="#" target="_blank">🔍 Ver traza</a>
+          </td>
+        </tr>
+        
+
+        <tr>
+          <td><strong>Q12</strong><br/><span class="role-pill">Finanzas</span></td>
+          <td>
+            <div class="q16-q">¿Podemos cubrir los pagos próximos (BILL-01608) con el saldo disponible y las liquidaciones esperadas?</div>
+            <details class="tech-details">
+              <summary>Ver respuesta completa + 3 tools</summary>
+              <p class="q16-ans">Sí. El saldo conciliado en Checking (100) de USD 1,776,679.73 cubre de sobra BILL-01608 (USD 1,824.00, vence 2026-11-25) y el total de facturas abiertas con vencimiento al 25 nov (8 facturas, USD 7,938.88). Esta cobertura no depende de liquidaciones: la única estimación pendiente (amazon-mx, USD 14,640.80 / MXN 26,545,824 minor, esperada 2026-11-27T15:00:00Z, is_estimate=true) llega después del vencimiento y no se suma al saldo confirmado.</p>
+              <ul class='tool-list'><li><code>query_gold_metric(flujo_caja_vencimiento)</code></li><li><code>query_rdf_graph(caja_y_estimaciones)</code></li><li><code>lookup_evidence(ev-settlement-est-amz-mx-corte-20261123T1830Z)</code></li></ul>
+            </details>
+          </td>
+          <td class="nowrap">
+            <span class="badge pass">OK</span><br/>
+            <span class="cell-num">$0.00292</span><br/>
+            <span class="cell-sub">19,633 in / 1,911 out</span><br/>
+            <span class="cell-sub">10.7s · 1 citas</span>
+          </td>
+          <td class="nowrap">
+            <a class="mini-link lf-mini" data-lf-trace="1514278be2cfb69871f787a24315cafd" href="#" target="_blank">🔍 Ver traza</a>
+          </td>
+        </tr>
+        
+
+        <tr>
+          <td><strong>Q13</strong><br/><span class="role-pill">Finanzas</span></td>
+          <td>
+            <div class="q16-q">¿Por qué hay dos facturas del proveedor por USD 937.20 en PO-00663 y cuál estaba pendiente en cada corte?</div>
+            <details class="tech-details">
+              <summary>Ver respuesta completa + 4 tools</summary>
+              <p class="q16-ans">Son dos facturas distintas de SUP-FILO, una por cada recepción parcial de PO-00663: R-00706 (BILL-00706, recibida 2026-10-19, 66 uds de BRV-001/V-001 en 3PL-US, USD 937.20) y R-00712 (BILL-00712, recibida 2026-10-23, 66 uds, USD 937.20). Ambas son entregas diferentes de la misma orden, no un duplicado; el sistema no las fusiona por tener el mismo importe. Al corte 2026-11-23T18:30:00Z ambas están saldadas (balance 0.00): BILL-00706 se pagó con BP-BILL-00706 el 2026-11-18 y BILL-00712 con BP-BILL-00712 el 2026-11-23 a las 17:00 UTC. Según el supuesto del propio registro, BILL-00712 sí figuraba con saldo pendiente de USD 937.20 en el corte previo de las 14:00 UTC del 23 de noviembre; BILL-00706 ya estaba pagada desde el 18 de noviembre, por lo que no tenía saldo pendiente en ese corte. El corte 14:00 no se consultó directamente (la herramienta solo opera al corte T); ese dato proviene de la nota de supuestos de la métrica.</p>
+              <ul class='tool-list'><li><code>query_gold_metric(conciliacion_po_facturas, PO-00663)</code></li><li><code>query_rdf_graph(cadena_po_recepciones)</code></li><li><code>lookup_evidence(ev-bill-BILL-00706-corte-20261123T1830Z)</code></li><li><code>lookup_evidence(ev-bill-BILL-00712-corte-20261123T1830Z)</code></li></ul>
+            </details>
+          </td>
+          <td class="nowrap">
+            <span class="badge pass">OK</span><br/>
+            <span class="cell-num">$0.00334</span><br/>
+            <span class="cell-sub">21,958 in / 2,280 out</span><br/>
+            <span class="cell-sub">10.8s · 2 citas</span>
+          </td>
+          <td class="nowrap">
+            <a class="mini-link lf-mini" data-lf-trace="690a0f914a4749a4daa8f355b8f1f9b9" href="#" target="_blank">🔍 Ver traza</a>
+          </td>
+        </tr>
+        
+
+        <tr>
+          <td><strong>Q14</strong><br/><span class="role-pill">Finanzas</span></td>
+          <td>
+            <div class="q16-q">¿Cómo se compone la factura de publicidad META-2026-11 y a qué pedidos corresponden los fletes de devolución?</div>
+            <details class="tech-details">
+              <summary>Ver respuesta completa + 4 tools</summary>
+              <p class="q16-ans">META-2026-11 (BILL-01557) se compone de dos cuentas publicitarias: meta-us USD 1,348.70 y meta-mx USD 2,022.44 (MXN 36,864.75 convertido al FX diario). Suman USD 3,371.14 y concilian al centavo con el gasto diario (diferencia 0.00). Hay 2 fletes de devolución visibles al corte, USD 7.35 cada uno (total USD 14.70), asociados a los pedidos gid://shopify/Order/61000042265 (RET-81000004472, SHOP-MX, V-029, TKT-00184, retraso de entrega, veredicto revisar_excepcion) y gid://shopify/Order/61000044156 (RET-81000004668, SHOP-MX, V-012, TKT-00188, daño reportado, veredicto esperado, sin reincorporación a inventario). Ambos fletes vienen de la factura de transportista CARRIER-2026-11-23-DELTA. El flete se mantiene separado del reembolso y de la reincorporación física.</p>
+              <ul class='tool-list'><li><code>query_gold_metric(conciliacion_medios_meta)</code></li><li><code>query_gold_metric(eventos_devolucion)</code></li><li><code>query_rdf_graph(reembolso_corte)</code></li><li><code>lookup_evidence(ev-refund-81000004668-corte-20261123T1830Z)</code></li></ul>
+            </details>
+          </td>
+          <td class="nowrap">
+            <span class="badge pass">OK</span><br/>
+            <span class="cell-num">$0.00350</span><br/>
+            <span class="cell-sub">21,868 in / 2,630 out</span><br/>
+            <span class="cell-sub">12.7s · 1 citas</span>
+          </td>
+          <td class="nowrap">
+            <a class="mini-link lf-mini" data-lf-trace="80e968dcb784216122926500aeca1d8e" href="#" target="_blank">🔍 Ver traza</a>
+          </td>
+        </tr>
+        
+
+        <tr>
+          <td><strong>Q15</strong><br/><span class="role-pill">Finanzas</span></td>
+          <td>
+            <div class="q16-q">¿Dónde nos cobró de más la bodega 3PL-US en noviembre frente al tarifario contratado y cuánto podemos reclamar?</div>
+            <details class="tech-details">
+              <summary>Ver respuesta completa + 3 tools</summary>
+              <p class="q16-ans">La auditoria contractual de 3PL-US detecta 64 lineas disputables por USD 258.60 en SHOP-US, ventana 2026-11-01 a 2026-11-12. Hay dos fuentes de sobrecobro: (1) 58 lineas de sobrepeso mal calibrado por USD 243.60, sobre el producto P-02, donde el peso real maximo fue 167 g, por debajo del umbral de 300 g del tarifario, por lo que el recargo oversize de USD 4.20 no correspondia; (2) 6 lineas de pick fee en pedidos cancelados por USD 15.00, cuando el tarifario fija USD 0.00. Reclamable hoy: USD 258.60, estado &#x27;detectada&#x27;, pendiente de reclamo y credito via SUP-3PL-US. El monto es disputable, no acreditado: no hay credito confirmado hasta aprobacion del 3PL. La ventana cubre solo el 1 al 12 de noviembre; no es el mes completo.</p>
+              <ul class='tool-list'><li><code>query_gold_metric(auditoria_3pl_resumen)</code></li><li><code>query_rdf_graph(disputas_3pl)</code></li><li><code>lookup_evidence(ev-3pl-rate-card-corte-20261123T1830Z)</code></li></ul>
+            </details>
+          </td>
+          <td class="nowrap">
+            <span class="badge pass">OK</span><br/>
+            <span class="cell-num">$0.00364</span><br/>
+            <span class="cell-sub">22,964 in / 2,698 out</span><br/>
+            <span class="cell-sub">13.5s · 1 citas</span>
+          </td>
+          <td class="nowrap">
+            <a class="mini-link lf-mini" data-lf-trace="291b93ad63b9a18cccaf426725c5ce78" href="#" target="_blank">🔍 Ver traza</a>
+          </td>
+        </tr>
+        
+
+        <tr>
+          <td><strong>Q16</strong><br/><span class="role-pill">Marketing</span></td>
+          <td>
+            <div class="q16-q">¿Por qué convierte mal en móvil nuestra tienda de EE. UU. (SHOP-US) y qué complemento poscompra conviene ofrecer con V-001?</div>
+            <details class="tech-details">
+              <summary>Ver respuesta completa + 2 tools</summary>
+              <p class="q16-ans">En SHOP-US, el móvil convierte mal sobre todo en el paso de ficha de producto a carrito. En P-01 móvil, pdp_to_atc es 3.35% (19,324 vistas de ficha, 648 añadidos al carrito), frente a 11.00% en escritorio (5,319 vistas, 585 añadidos) y 8.55% en pares móvil (14,687 vistas, 1,256 añadidos). Una vez en carrito, el móvil se comporta parecido a sus pares: atc_to_checkout 48.92% vs 49.92% y checkout_to_purchase 41.32% vs 40.35%. La brecha está, por tanto, en la ficha móvil (oferta, fotos, precio, CTA o experiencia de carga), no en el checkout. Como complemento poscompra con V-001, el candidato principal es V-005 (Collar Albor, P-02) con 175 pedidos compartidos en Shopify, por delante de V-006 (143), V-007 (128), V-008 (127) y V-010 (Aretes Niebla, P-03, 123). Es una señal de co-compra, no de causalidad: conviene validarla con prueba A/B antes de escalarla, y cualquier intervención CRO requiere aprobación humana.</p>
+              <ul class='tool-list'><li><code>query_gold_metric(metric=embudo_cro_movil, entity_id=SHOP-US)</code></li><li><code>query_gold_metric(metric=afinidad_poscompra, entity_id=SHOP-US, variant_id=V-001)</code></li></ul>
+            </details>
+          </td>
+          <td class="nowrap">
+            <span class="badge pass">OK</span><br/>
+            <span class="cell-num">$0.00204</span><br/>
+            <span class="cell-sub">8,380 in / 2,400 out</span><br/>
+            <span class="cell-sub">10.9s · 2 citas</span>
+          </td>
+          <td class="nowrap">
+            <a class="mini-link lf-mini" data-lf-trace="ffd426f66bd12947c100d5467b7b1d99" href="#" target="_blank">🔍 Ver traza</a>
+          </td>
+        </tr>
+        
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Section 4: Prompt Caching & Unit Economics -->
+    <section id="caching">
+      <div class="sec-head">
+        <div class="sec-tag">Optimización real verificada en vivo · Anthropic KV Cache (5m)</div>
+        <h2>4. Efecto del Prompt Caching (90% descuento en lecturas de entrada) y Economía Unitaria</h2>
+        <p>
+          Con <code>ANTHROPIC_PROMPT_CACHE=5m</code> activado (cacheando instrucciones del sistema, definiciones de herramientas, glosario EvoOntology y turnos previos),
+          las lecturas en caché caen de <strong>$0.10 / 1M</strong> a <strong>$0.01 / 1M tokens</strong> en tiempo real (sin esperas tipo Batch API).
+        </p>
+      </div>
+      <div class="chart-grid">
+        <div class="panel">
+          <h3>Prueba en vivo con Prompt Caching (`claude-haiku-5-5`)</h3>
+          <table class="data-table" style="font-size:0.81rem;">
+            <thead>
+              <tr><th>Consulta</th><th>Sin caché</th><th>Con caché (5m)</th><th>Cache Hit</th><th>Traza</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Caja / Vencimientos</strong> (1ra llamada, escribe caché)</td>
+                <td>$0.00324</td>
+                <td><strong style="color:#4ade80">$0.00217</strong> (-33%)</td>
+                <td><strong>61.7%</strong><br/><span class="muted">13,890 / 22,505 in</span></td>
+                <td><a class="mini-link lf-mini" data-lf-trace="aea57abdce2bfda4b1ed5d16822aaebf" href="#" target="_blank">🔍 Traza</a></td>
+              </tr>
+              <tr>
+                <td><strong>Auditoría 3PL-US</strong> (2da llamada, caché caliente)</td>
+                <td>$0.00362</td>
+                <td><strong style="color:#4ade80">$0.00184</strong> (-50%)</td>
+                <td><strong>86.0%</strong><br/><span class="muted">21,593 / 25,108 in</span></td>
+                <td><a class="mini-link lf-mini" data-lf-trace="99ad7701e7b3b8c050f8189daf09774e" href="#" target="_blank">🔍 Traza</a></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="panel">
+          <h3>Proyección Mensual de Costos de Inferencia (Modo Ontología)</h3>
+          <table class="data-table" style="font-size:0.81rem;">
+            <thead>
+              <tr><th>Escenario</th><th>Consultas / mes</th><th>Sin caché</th><th>Con Prompt Caching</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>1 tienda piloto (15 preg/día)</td>
+                <td>450</td>
+                <td>~$1.75 / mes</td>
+                <td><strong style="color:#4ade80">~$0.85 / mes</strong></td>
+              </tr>
+              <tr>
+                <td>1 marca activa (50 preg/día)</td>
+                <td>1,500</td>
+                <td>~$5.85 / mes</td>
+                <td><strong style="color:#4ade80">~$2.75 / mes</strong></td>
+              </tr>
+              <tr>
+                <td>10 marcas activas (500 preg/día)</td>
+                <td>15,000</td>
+                <td>~$58.50 / mes</td>
+                <td><strong style="color:#4ade80">~$27.50 / mes</strong></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 5: Conclusions -->
+    <section id="conclusiones">
+      <div class="sec-head">
+        <div class="sec-tag">Síntesis para exposición ejecutiva y técnica</div>
+        <h2>5. Qué Podemos Concluir</h2>
+      </div>
+      <div class="takeaway-grid">
+        <div class="takeaway">
+          <h4>1. Más inteligencia del LLM no sustituye a la ontología</h4>
+          <p>Haiku 5.5 duplicó a Gemini 3.5 en SQL libre con IDs (2/9 vs. 1/9), pero al enfrentar preguntas reales y ambiguas de negocio cayó a <strong>0/9 (0%)</strong>, omitiendo Amazon, FBA-US o políticas de margen y explotando el contexto en 5 de 9 casos.</p>
+        </div>
+        <div class="takeaway">
+          <h4>2. La ontología convierte un modelo barato en un analista 100% fiable</h4>
+          <p>Con el glosario <em>EvoOntology</em>, vistas Gold gobernadas, grafo <code>TriG + pySHACL</code> y citas <code>PROV-O</code>, Haiku 5.5 logró <strong>34/34 ejecuciones exactas</strong>, 0 fugas bitemporales y cero alucinaciones cuando faltaba una métrica.</p>
+        </div>
+        <div class="takeaway">
+          <h4>3. Doble efecto económico: 2.3× a 4.8× más barato</h4>
+          <p>Evitar que el agente explore 36 tablas crudas reduce tokens más de la mitad. Sumando Prompt Caching (86% hit en vivo), el costo baja a <strong>$0.0018 USD/consulta</strong> (~<strong>$2.75 USD/mes</strong> por marca activa).</p>
+        </div>
+        <div class="takeaway">
+          <h4>4. Trazabilidad auditable frente a "agencias de prompts"</h4>
+          <p>Cada cifra tiene linaje verificable hasta el PDF, correo o fila CSV exacta, con control RBAC por rol y aislamiento bitemporal entre cortes — todo explorable en vivo en <a data-graph-path="/graph" href="#" target="_blank"><code>/graph</code></a> y auditado en Langfuse.</p>
+        </div>
+      </div>
+    </section>
+
+    <footer class="page-foot">
+      <div>Ecommerce Ontology · Company Brain PoC · Taller Brumaveta · Generado directamente desde <code>exp-haiku-5-5-ab-full.json</code>, <code>exp-haiku-5-5-ambiguous-ab.json</code> y trazas Langfuse</div>
+      <div>28/28 tests en verde · Stack Podman + Azurite + PostgreSQL + DuckDB/dbt + RDFLib/pySHACL + Pydantic AI + FastAPI</div>
+    </footer>
+  </div>
+
+  <script>
+    function cleanBase(v) {
+      return (v || '').trim().replace(/\/+$/, '');
+    }
+
+    function refreshAllLinks() {
+      const lfBase = cleanBase(document.getElementById('lfBase').value) || 'http://127.0.0.1:3000';
+      const lfProj = encodeURIComponent((document.getElementById('lfProj').value || 'brumaveta-poc').trim());
+      const appBase = cleanBase(document.getElementById('appBase').value) || 'http://127.0.0.1:8000';
+
+      document.querySelectorAll('[data-lf-trace]').forEach(el => {
+        const tid = el.getAttribute('data-lf-trace');
+        if (tid) {
+          el.href = `${lfBase}/project/${lfProj}/traces/${tid}`;
+        } else {
+          el.href = `${lfBase}/project/${lfProj}/traces`;
+        }
+      });
+
+      document.querySelectorAll('[data-lf-session]').forEach(el => {
+        const sid = el.getAttribute('data-lf-session');
+        el.href = `${lfBase}/project/${lfProj}/sessions/${encodeURIComponent(sid)}`;
+      });
+
+      document.querySelectorAll('[data-graph-path]').forEach(el => {
+        const p = el.getAttribute('data-graph-path');
+        el.href = `${appBase}${p}`;
+      });
+    }
+
+    // Auto-detect appBase if served via http(s)://... instead of file://
+    (function initBaseUrls() {
+      if (window.location.protocol === 'http:' || window.location.protocol === 'https:') {
+        document.getElementById('appBase').value = window.location.origin;
+      }
+      refreshAllLinks();
+    })();
+  </script>
+</body>
+</html>

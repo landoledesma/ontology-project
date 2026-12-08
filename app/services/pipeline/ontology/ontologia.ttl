@@ -1,0 +1,221 @@
+@prefix eo:   <https://ecommerce-ontology.example/ontology#> .
+@prefix bv:   <https://ecommerce-ontology.example/brumaveta/> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+
+<https://ecommerce-ontology.example/ontology> a owl:Ontology ;
+    rdfs:label "Ecommerce Ontology · Company Brain Ontology - Taller Brumaveta"@es ;
+    owl:versionInfo "1.0.0" .
+
+# ==================== CLASES BASE (v1 · Caso 1 Compras) ====================
+eo:Producto a owl:Class ;
+    rdfs:label "Producto"@es .
+
+eo:Variante a owl:Class ;
+    rdfs:label "Variante de producto (SKU)"@es .
+
+eo:Publicacion a owl:Class ;
+    rdfs:label "Publicacion en canal/marketplace"@es .
+
+eo:Ruta a owl:Class ;
+    rdfs:label "Ruta comercial y logistica"@es .
+
+eo:GrupoStock a owl:Class ;
+    rdfs:label "Grupo fisico de inventario compartido"@es .
+
+eo:ObservacionStock a owl:Class ;
+    rdfs:label "Observacion de stock al corte"@es .
+
+eo:MovimientoStock a owl:Class ;
+    rdfs:label "Movimiento de inventario"@es .
+
+eo:Promocion a owl:Class ;
+    rdfs:label "Promocion comercial"@es .
+
+eo:OrdenCompra a owl:Class ;
+    rdfs:label "Orden de compra de reposicion"@es .
+
+eo:RevisionETA a owl:Class ;
+    rdfs:label "Revision bitemporal de fecha estimada de llegada"@es ;
+    rdfs:subClassOf prov:Entity .
+
+eo:Evidencia a owl:Class ;
+    rdfs:label "Evidencia trazable PROV-O"@es ;
+    rdfs:subClassOf prov:Entity .
+
+eo:CorreoOperativo a owl:Class ;
+    rdfs:label "Correo operativo de proveedor o 3PL"@es ;
+    rdfs:subClassOf eo:Evidencia .
+
+# ==================== PROPIEDADES DE OBJETO ====================
+eo:perteneceAProducto a owl:ObjectProperty ;
+    rdfs:domain eo:Variante ;
+    rdfs:range eo:Producto .
+
+eo:publicaVariante a owl:ObjectProperty ;
+    rdfs:domain eo:Publicacion ;
+    rdfs:range eo:Variante .
+
+eo:operaEnRuta a owl:ObjectProperty ;
+    rdfs:domain eo:Publicacion ;
+    rdfs:range eo:Ruta .
+
+eo:usaGrupoStock a owl:ObjectProperty ;
+    rdfs:domain eo:Ruta ;
+    rdfs:range eo:GrupoStock .
+
+eo:observaVariante a owl:ObjectProperty ;
+    rdfs:domain eo:ObservacionStock ;
+    rdfs:range eo:Variante .
+
+eo:observaGrupoStock a owl:ObjectProperty ;
+    rdfs:domain eo:ObservacionStock ;
+    rdfs:range eo:GrupoStock .
+
+eo:exponeVariante a owl:ObjectProperty ;
+    rdfs:domain eo:Promocion ;
+    rdfs:range eo:Variante .
+
+eo:reponeVariante a owl:ObjectProperty ;
+    rdfs:domain eo:OrdenCompra ;
+    rdfs:range eo:Variante .
+
+eo:destinoGrupoStock a owl:ObjectProperty ;
+    rdfs:domain eo:OrdenCompra ;
+    rdfs:range eo:GrupoStock .
+
+eo:revisionActual a owl:ObjectProperty ;
+    rdfs:domain eo:OrdenCompra ;
+    rdfs:range eo:RevisionETA .
+
+eo:tieneEvidencia a owl:ObjectProperty ;
+    rdfs:range eo:Evidencia .
+
+# ==================== PROPIEDADES DE DATOS ====================
+eo:codigoSKU a owl:DatatypeProperty ;
+    rdfs:range xsd:string .
+
+eo:titulo a owl:DatatypeProperty ;
+    rdfs:range xsd:string .
+
+eo:identificadorExterno a owl:DatatypeProperty ;
+    rdfs:range xsd:string .
+
+eo:stockFisico a owl:DatatypeProperty ;
+    rdfs:range xsd:integer .
+
+eo:stockReservado a owl:DatatypeProperty ;
+    rdfs:range xsd:integer .
+
+eo:stockVendible a owl:DatatypeProperty ;
+    rdfs:range xsd:integer .
+
+eo:despachos7d a owl:DatatypeProperty ;
+    rdfs:range xsd:integer .
+
+eo:coberturaDias a owl:DatatypeProperty ;
+    rdfs:range xsd:decimal .
+
+eo:estadoCobertura a owl:DatatypeProperty ;
+    rdfs:range xsd:string .
+
+eo:cantidadOrdenada a owl:DatatypeProperty ;
+    rdfs:range xsd:integer .
+
+eo:llegadaPrevista a owl:DatatypeProperty ;
+    rdfs:range xsd:dateTime .
+
+eo:estadoOrden a owl:DatatypeProperty ;
+    rdfs:range xsd:string .
+
+eo:fechaInicio a owl:DatatypeProperty ;
+    rdfs:range xsd:dateTime .
+
+eo:fechaFin a owl:DatatypeProperty ;
+    rdfs:range xsd:dateTime .
+
+eo:fechaConocimiento a owl:DatatypeProperty ;
+    rdfs:range xsd:dateTime .
+
+eo:fechaExtraccion a owl:DatatypeProperty ;
+    rdfs:range xsd:dateTime .
+
+eo:fechaCorte a owl:DatatypeProperty ;
+    rdfs:range xsd:dateTime .
+
+eo:rutaFuente a owl:DatatypeProperty ;
+    rdfs:range xsd:string .
+
+eo:localizador a owl:DatatypeProperty ;
+    rdfs:range xsd:string .
+
+eo:notaOperativa a owl:DatatypeProperty ;
+    rdfs:range xsd:string .
+
+# ==================== EXTENSION CASOS 2-5 (Ventas, Marketing, Tesoreria, Recepciones) ====================
+eo:Pedido a owl:Class ; rdfs:label "Pedido comercial"@es .
+eo:LineaPedido a owl:Class ; rdfs:label "Linea de pedido"@es .
+eo:Envio a owl:Class ; rdfs:label "Envio fisico"@es .
+eo:TransaccionPago a owl:Class ; rdfs:label "Transaccion de pago o reembolso"@es .
+eo:Reembolso a owl:Class ; rdfs:label "Reembolso bitemporal"@es ; rdfs:subClassOf prov:Entity .
+eo:Campana a owl:Class ; rdfs:label "Campana publicitaria"@es .
+eo:ObservacionGasto a owl:Class ; rdfs:label "Observacion diaria de gasto publicitario"@es .
+eo:RecargoRuta a owl:Class ; rdfs:label "Recargo logistico agregado a nivel de ruta/periodo"@es ; rdfs:subClassOf prov:Entity .
+eo:CargoImportacion a owl:Class ; rdfs:label "Cargo de importacion pagado por comprador"@es .
+eo:CuentaContable a owl:Class ; rdfs:label "Cuenta contable QuickBooks"@es .
+eo:FacturaProveedor a owl:Class ; rdfs:label "Factura de proveedor (QuickBooks Bill)"@es ; rdfs:subClassOf prov:Entity .
+eo:PagoFactura a owl:Class ; rdfs:label "Pago aplicado a factura (BillPayment)"@es .
+eo:LiquidacionCanal a owl:Class ; rdfs:label "Liquidacion confirmada de canal"@es .
+eo:DepositoBancario a owl:Class ; rdfs:label "Deposito bancario confirmado"@es .
+eo:EstimacionLiquidacion a owl:Class ; rdfs:label "Estimacion de liquidacion pendiente (no es deposito)"@es ; rdfs:subClassOf prov:Entity .
+eo:Recepcion a owl:Class ; rdfs:label "Recepcion parcial o total de compra"@es ; rdfs:subClassOf prov:Entity .
+
+# Propiedades Casos 2-5
+eo:usaRuta a owl:ObjectProperty ; rdfs:domain eo:Pedido ; rdfs:range eo:Ruta .
+eo:tieneReembolso a owl:ObjectProperty ; rdfs:domain eo:Pedido ; rdfs:range eo:Reembolso .
+eo:tieneTransaccion a owl:ObjectProperty ; rdfs:domain eo:Pedido ; rdfs:range eo:TransaccionPago .
+eo:aplicaARuta a owl:ObjectProperty ; rdfs:domain eo:RecargoRuta ; rdfs:range eo:Ruta .
+eo:refierePedido a owl:ObjectProperty ; rdfs:range eo:Pedido .
+eo:documentaCargo a owl:ObjectProperty ; rdfs:domain eo:FacturaProveedor ; rdfs:range eo:RecargoRuta .
+eo:preveAbonoPara a owl:ObjectProperty ; rdfs:domain eo:EstimacionLiquidacion ; rdfs:range eo:CuentaContable .
+eo:tieneRecepcion a owl:ObjectProperty ; rdfs:domain eo:OrdenCompra ; rdfs:range eo:Recepcion .
+eo:facturadaPor a owl:ObjectProperty ; rdfs:domain eo:Recepcion ; rdfs:range eo:FacturaProveedor .
+eo:liquidaFactura a owl:ObjectProperty ; rdfs:domain eo:PagoFactura ; rdfs:range eo:FacturaProveedor .
+
+eo:fechaEfectiva a owl:DatatypeProperty ; rdfs:range xsd:dateTime .
+eo:tipoRestock a owl:DatatypeProperty ; rdfs:range xsd:string .
+eo:montoMinor a owl:DatatypeProperty ; rdfs:range xsd:integer .
+eo:montoUsdCents a owl:DatatypeProperty ; rdfs:range xsd:integer .
+eo:saldoUsdCents a owl:DatatypeProperty ; rdfs:range xsd:integer .
+eo:monedaOrigen a owl:DatatypeProperty ; rdfs:range xsd:string .
+eo:fechaVencimiento a owl:DatatypeProperty ; rdfs:range xsd:date .
+eo:fechaEsperada a owl:DatatypeProperty ; rdfs:range xsd:dateTime .
+eo:corteEstimacion a owl:DatatypeProperty ; rdfs:range xsd:dateTime .
+eo:esEstimacion a owl:DatatypeProperty ; rdfs:range xsd:boolean .
+eo:folioRecepcion a owl:DatatypeProperty ; rdfs:range xsd:string .
+eo:cantidadRecibida a owl:DatatypeProperty ; rdfs:range xsd:integer .
+
+# ==================== EXTENSION CASOS 6-9 (Medios/Soporte, Politicas, Auditoria 3PL, CRO) ====================
+eo:CargoFleteRetorno a owl:Class ; rdfs:label "Cargo de flete de retorno (separado de reembolso)"@es ; rdfs:subClassOf prov:Entity .
+eo:TicketSoporte a owl:Class ; rdfs:label "Ticket de soporte al cliente"@es ; rdfs:subClassOf prov:Entity .
+eo:TemaResena a owl:Class ; rdfs:label "Tema de resena de producto"@es .
+eo:PoliticaOperativa a owl:Class ; rdfs:label "Politica operativa de devoluciones o SLA"@es ; rdfs:subClassOf prov:Entity .
+eo:PoliticaComercial a owl:Class ; rdfs:label "Politica comercial y piso de contribucion"@es ; rdfs:subClassOf prov:Entity .
+eo:Tarifario3PL a owl:Class ; rdfs:label "Tarifario contractual 3PL-US"@es ; rdfs:subClassOf prov:Entity .
+eo:DisputaCargo3PL a owl:Class ; rdfs:label "Disputa auditable de sobrecobro 3PL"@es ; rdfs:subClassOf prov:Entity .
+eo:ObservacionEmbudo a owl:Class ; rdfs:label "Observacion de embudo web por producto y dispositivo"@es .
+eo:HipotesisExperimento a owl:Class ; rdfs:label "Hipotesis de experimento CRO o poscompra"@es ; rdfs:subClassOf prov:Entity .
+
+eo:evaluadoContra a owl:ObjectProperty ; rdfs:range eo:PoliticaOperativa .
+eo:respaldadaEnTarifario a owl:ObjectProperty ; rdfs:domain eo:DisputaCargo3PL ; rdfs:range eo:Tarifario3PL .
+eo:proponeComplemento a owl:ObjectProperty ; rdfs:domain eo:HipotesisExperimento ; rdfs:range eo:Variante .
+
+eo:pisoContribucionPct a owl:DatatypeProperty ; rdfs:range xsd:decimal .
+eo:montoDisputableUsdCents a owl:DatatypeProperty ; rdfs:range xsd:integer .
+eo:estadoDisputa a owl:DatatypeProperty ; rdfs:range xsd:string .
+eo:metricaPrimaria a owl:DatatypeProperty ; rdfs:range xsd:string .
+eo:requiereAprobacionHumana a owl:DatatypeProperty ; rdfs:range xsd:boolean .
+eo:dictamenPolitica a owl:DatatypeProperty ; rdfs:range xsd:string .
