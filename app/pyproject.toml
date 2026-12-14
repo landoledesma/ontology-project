@@ -1,7 +1,7 @@
 [project]
 name = "ecommerce-ontology-brumaveta-poc"
 version = "0.1.0"
-description = "Ecommerce Ontology · Company Brain PoC - Taller Brumaveta (100% Python, Podman, Azurite, PostgreSQL, DuckDB, dbt, RDFLib/pySHACL, Pydantic AI, FastAPI)"
+description = "Ecommerce Ontology · Company Brain PoC v2 - Taller Brumaveta (100% Python, Podman, Azurite, PostgreSQL + Apache AGE, DuckDB, dbt, Pydantic AI, FastAPI)"
 requires-python = ">=3.12"
 dependencies = [
     "azure-storage-blob>=12.23.0",
@@ -16,9 +16,7 @@ dependencies = [
     "pydantic-ai>=0.0.40",
     "pydantic-settings>=2.6.0",
     "pypdf>=5.0.0",
-    "pyshacl>=0.26.0",
     "python-dotenv>=1.0.1",
-    "rdflib>=7.0.0",
     "rich>=13.9.0",
     "sse-starlette>=2.1.0",
     "typer>=0.12.0",

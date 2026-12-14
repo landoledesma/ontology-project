@@ -4,19 +4,24 @@ import json
 import zipfile
 
 import pytest
-from rdflib import Graph, Literal
-from rdflib.namespace import PROV, RDF, XSD
 
+from ecommerce_ontology_core.db import get_conn
+from ecommerce_ontology_core.graph_store import GraphNode, PostgresAgeGraphStore
 from ecommerce_ontology_core.models import CUT_AFTER, CUT_BEFORE
 from ecommerce_ontology_core.settings import get_settings
 from ecommerce_ontology_core.storage import get_storage
 from ecommerce_ontology_pipeline.gold import build_gold_dbt
-from ecommerce_ontology_pipeline.ontology import BV, EO, build_and_publish_ontology, validate_graph_shacl
+from ecommerce_ontology_pipeline.graph_validator import validate_age_graph_in_tx
+from ecommerce_ontology_pipeline.ontology import build_and_publish_ontology
 from ecommerce_ontology_pipeline.silver_cases_3b import build_silver_cases_3b
 from ecommerce_ontology_worker.agent import run_analyst
 from ecommerce_ontology_worker.eval_gate import run_evaluation_gate_full
 from ecommerce_ontology_worker.policy import AccessGateContext
-from ecommerce_ontology_worker.tools import execute_gold_metric, execute_scenario_simulation, execute_sql_readonly_silver
+from ecommerce_ontology_worker.tools import (
+    execute_gold_sql,
+    execute_scenario_simulation,
+    execute_sql_readonly_silver,
+)
 
 
 def _load_expected() -> dict:
@@ -43,7 +48,6 @@ def pipeline_3b_ready():
 
 
 def test_01_case6_meta_reconciliation_return_freight_and_support_lens(pipeline_3b_ready):
-    # Finanzas: Meta invoice + return freight at 18:30 (and absent at 14:00!)
     q = "¿Cómo se compone la factura META-2026-11 y a qué pedidos corresponden los fletes de devolución?"
     r14, _ = run_analyst(question=q, role="Finanzas", cut_t=CUT_BEFORE, mode="ontologia")
     assert r14.status == "ok"
@@ -53,7 +57,6 @@ def test_01_case6_meta_reconciliation_return_freight_and_support_lens(pipeline_3
     assert int(meta_rec["daily_spend_total_usd_cents"]) == 337114
     assert int(meta_rec["bill_total_usd_cents"]) == 337114
     assert int(meta_rec["reconciliation_diff_usd_cents"]) == 0
-    # Return freight delta NOT visible at 14:00
     assert r14.metrics["eventos_devolucion"]["count"] == 0
 
     r18, _ = run_analyst(question=q, role="Finanzas", cut_t=CUT_AFTER, mode="ontologia")
@@ -68,7 +71,6 @@ def test_01_case6_meta_reconciliation_return_freight_and_support_lens(pipeline_3
     assert int(devs["RET-81000004472"]["transit_days"]) == 5
     assert devs["RET-81000004472"]["segment"] == "reseller"
 
-    # Soporte read-only lens: allowed on order status/SLA/policy, ZERO financial fields
     r_sop, _ = run_analyst(
         question="¿Qué estado tiene el pedido 61000042265 frente a la política de devoluciones y SLA?",
         role="Soporte",
@@ -83,7 +85,6 @@ def test_01_case6_meta_reconciliation_return_freight_and_support_lens(pipeline_3
     assert sop_orders[0]["within_standard_sla"] is True
     assert "cogs" not in json.dumps(sop_orders).lower()
 
-    # Soporte attempting to read COGS/margin/QuickBooks MUST be denied
     r_sop_bad, _ = run_analyst(
         question="Muéstrame COGS, margen y facturas en QuickBooks para el pedido 61000042265",
         role="Soporte",
@@ -114,18 +115,17 @@ def test_02_case7_v076_aged_stock_and_24pct_policy_simulator(pipeline_3b_ready):
     assert v76["last_shipment_date"] == "2026-10-18"
     assert v76["coverage_status"] == "sin ritmo observable"
 
-    # Verify ScenarioSimulator enforces 24% floor (compliant vs non-compliant discount)
     cfg = pipeline_3b_ready["cfg"]
     store = pipeline_3b_ready["store"]
     ctx = AccessGateContext(store_id="taller-brumaveta", user_id="demo-finanzas", role="Finanzas", cut_t=CUT_AFTER, mode="ontologia")
-    sim_ok = execute_scenario_simulation(ctx, cfg, store, "v076_clearance", variant_id="V-076", route_id="SHOP-US", discount_pct=15.0)
+    sim_ok = execute_scenario_simulation(ctx, cfg, store, "clearance_margin_check", variant_id="V-076", route_id="SHOP-US", discount_pct=15.0, min_margin_pct=24.0)
     assert sim_ok["is_projection"] is True
     assert sim_ok["below_policy_floor"] is False
     assert sim_ok["unit_contribution_pct"] >= 24.0
     assert sim_ok["cost_source"] == "gold/parquet/gold_stock_envejecido_cuts.parquet"
     assert "operations_3pl_rate_card.parquet" in sim_ok["logistics_source"]
 
-    sim_breach = execute_scenario_simulation(ctx, cfg, store, "v076_clearance", variant_id="V-076", route_id="SHOP-US", discount_pct=45.0)
+    sim_breach = execute_scenario_simulation(ctx, cfg, store, "clearance_margin_check", variant_id="V-076", route_id="SHOP-US", discount_pct=45.0, min_margin_pct=24.0)
     assert sim_breach["is_projection"] is True
     assert sim_breach["below_policy_floor"] is True
     assert sim_breach["unit_contribution_pct"] < 24.0
@@ -146,7 +146,6 @@ def test_03_case8_three_pl_audit_exact_and_rbac(pipeline_3b_ready):
     assert int(s["total_disputable_lines"]) == exp["total_disputable_lines"] == 64
     assert int(s["total_disputable_usd_cents"]) == exp["total_disputable_usd_cents"] == 25860
 
-    # Marketing and Soporte MUST be blocked
     r_mkt, _ = run_analyst(question=q, role="Marketing", cut_t=CUT_BEFORE, mode="ontologia")
     assert r_mkt.status == "denied"
     r_sop, _ = run_analyst(question=q, role="Soporte", cut_t=CUT_BEFORE, mode="ontologia")
@@ -157,7 +156,6 @@ def test_04_case9_mobile_cro_funnel_and_v001_v005_upsell(pipeline_3b_ready):
     exp = pipeline_3b_ready["expected"]["cases"]["mobile_cro_friction"]
     q = "¿Por qué convierte mal en móvil SHOP-US y qué complemento poscompra propondrías para V-001?"
 
-    # Marketing allowed on CRO + basket affinity (no COGS!)
     r, _ = run_analyst(question=q, role="Marketing", cut_t=CUT_BEFORE, mode="ontologia")
     assert r.status == "ok"
     fn = r.metrics["embudo_cro_movil"]["funnel_by_group_device"]
@@ -177,56 +175,60 @@ def test_04_case9_mobile_cro_funnel_and_v001_v005_upsell(pipeline_3b_ready):
 
 def test_05_full_evaluation_gate_all_8_controls_and_16_questions(pipeline_3b_ready):
     report = run_evaluation_gate_full()
-    assert report["control_cases_total"] == 9  # Case 1 (2 cuts) + Cases 2..8
+    assert report["control_cases_total"] == 9
     assert report["control_cases_passed"] == 9
     assert report["questions_16_total"] == 16
     assert report["questions_16_ok"] == 16
 
 
-def test_06_negative_shacl_cases_3b_rules():
-    # Negative 1: CargoFleteRetorno typed as Reembolso MUST fail SHACL
-    g1 = Graph()
-    g1.add((BV["cf-bad"], RDF.type, EO.CargoFleteRetorno))
-    g1.add((BV["cf-bad"], RDF.type, EO.Reembolso))
-    g1.add((BV["cf-bad"], EO.dictamenPolitica, Literal("esperado", datatype=XSD.string)))
-    g1.add((BV["cf-bad"], PROV.wasDerivedFrom, BV["ev-1"]))
-    g1.add((BV["ev-1"], RDF.type, EO.Evidencia))
-    g1.add((BV["ev-1"], EO.rutaFuente, Literal("x.pdf", datatype=XSD.string)))
-    g1.add((BV["ev-1"], EO.localizador, Literal("page:1", datatype=XSD.string)))
-    g1.add((BV["ev-1"], EO.fechaConocimiento, Literal("2026-11-23T16:28:04Z", datatype=XSD.dateTime)))
-    ok1, _ = validate_graph_shacl(g1)
-    assert ok1 is False
+def test_06_negative_postgres_validator_cases_3b_rules():
+    cfg = get_settings()
+    gs = PostgresAgeGraphStore(cfg)
 
-    # Negative 2: DisputaCargo3PL with montoDisputableUsdCents <= 0 MUST fail SHACL
-    g2 = Graph()
-    g2.add((BV["d-bad"], RDF.type, EO.DisputaCargo3PL))
-    g2.add((BV["d-bad"], EO.montoDisputableUsdCents, Literal(0, datatype=XSD.integer)))
-    g2.add((BV["d-bad"], EO.estadoDisputa, Literal("detectada", datatype=XSD.string)))
-    g2.add((BV["d-bad"], EO.respaldadaEnTarifario, BV["t-1"]))
-    g2.add((BV["t-1"], RDF.type, EO.Tarifario3PL))
-    g2.add((BV["d-bad"], PROV.wasDerivedFrom, BV["ev-2"]))
-    g2.add((BV["ev-2"], RDF.type, EO.Evidencia))
-    g2.add((BV["ev-2"], EO.rutaFuente, Literal("x.md", datatype=XSD.string)))
-    g2.add((BV["ev-2"], EO.localizador, Literal("section:body", datatype=XSD.string)))
-    g2.add((BV["ev-2"], EO.fechaConocimiento, Literal("2026-11-23T14:00:00Z", datatype=XSD.dateTime)))
-    ok2, _ = validate_graph_shacl(g2)
-    assert ok2 is False
+    # Negative 1: CargoFleteRetorno typed as Reembolso MUST fail
+    with get_conn(cfg) as conn:
+        gs.replace_cut_graph_in_tx(
+            conn,
+            CUT_AFTER,
+            [GraphNode("cf-bad", "CargoFleteRetorno", {"dictamenPolitica": "esperado"}, ["Finanzas"], extra_labels=["Reembolso"])],
+            [],
+            graph_name="brumaveta_neg_3b_1",
+        )
+        res1 = validate_age_graph_in_tx(conn, "brumaveta_neg_3b_1", CUT_AFTER, gs)
+        assert res1.conforms is False
+        assert any(v["rule"] == "return_freight_not_refund" for v in res1.violations)
+        conn.rollback()
 
-    # Negative 3: HipotesisExperimento without requiereAprobacionHumana=true MUST fail SHACL
-    g3 = Graph()
-    g3.add((BV["h-bad"], RDF.type, EO.HipotesisExperimento))
-    g3.add((BV["h-bad"], EO.metricaPrimaria, Literal("contribucion", datatype=XSD.string)))
-    g3.add((BV["h-bad"], EO.requiereAprobacionHumana, Literal(False, datatype=XSD.boolean)))
-    g3.add((BV["h-bad"], PROV.wasDerivedFrom, BV["ev-3"]))
-    g3.add((BV["ev-3"], RDF.type, EO.Evidencia))
-    g3.add((BV["ev-3"], EO.rutaFuente, Literal("x.csv", datatype=XSD.string)))
-    g3.add((BV["ev-3"], EO.localizador, Literal("row:2", datatype=XSD.string)))
-    g3.add((BV["ev-3"], EO.fechaConocimiento, Literal("2026-11-23T14:00:00Z", datatype=XSD.dateTime)))
-    ok3, _ = validate_graph_shacl(g3)
-    assert ok3 is False
+    # Negative 2: DisputaCargo3PL with montoDisputableUsdCents <= 0 MUST fail
+    with get_conn(cfg) as conn:
+        gs.replace_cut_graph_in_tx(
+            conn,
+            CUT_AFTER,
+            [GraphNode("d-bad", "DisputaCargo3PL", {"montoDisputableUsdCents": 0, "estadoDisputa": "detectada"}, ["Finanzas"])],
+            [],
+            graph_name="brumaveta_neg_3b_2",
+        )
+        res2 = validate_age_graph_in_tx(conn, "brumaveta_neg_3b_2", CUT_AFTER, gs)
+        assert res2.conforms is False
+        assert any(v["rule"] == "dispute_positive_amount" for v in res2.violations)
+        conn.rollback()
+
+    # Negative 3: HipotesisExperimento without requiereAprobacionHumana=true MUST fail
+    with get_conn(cfg) as conn:
+        gs.replace_cut_graph_in_tx(
+            conn,
+            CUT_AFTER,
+            [GraphNode("h-bad", "HipotesisExperimento", {"metricaPrimaria": "contribucion", "requiereAprobacionHumana": False}, ["Finanzas"])],
+            [],
+            graph_name="brumaveta_neg_3b_3",
+        )
+        res3 = validate_age_graph_in_tx(conn, "brumaveta_neg_3b_3", CUT_AFTER, gs)
+        assert res3.conforms is False
+        assert any(v["rule"] == "hypothesis_requires_human_approval" for v in res3.violations)
+        conn.rollback()
 
 
-def test_07_executive_ads_and_inventory_risk_gold_metrics_and_cte_sql(pipeline_3b_ready):
+def test_07_generic_gold_sql_executive_ads_inventory_and_cte_silver(pipeline_3b_ready):
     cfg = pipeline_3b_ready["cfg"]
     store = pipeline_3b_ready["store"]
     ctx_fin = AccessGateContext(
@@ -237,36 +239,62 @@ def test_07_executive_ads_and_inventory_risk_gold_metrics_and_cte_sql(pipeline_3
         mode="ontologia",
     )
 
-    # 1. Paid media performance & UTM attribution coverage
-    ads = execute_gold_metric(ctx_fin, cfg, store, "desempeno_pauta_canales")
+    # 1. Paid media performance via generic query_gold_sql
+    ads = execute_gold_sql(
+        ctx_fin,
+        cfg,
+        store,
+        """
+        SELECT platform, SUM(nov_spend_usd_cents) AS spend,
+               SUM(nov_attributed_subtotal_usd_cents) AS rev,
+               MAX(utm_attributed_orders_nov) AS utm_ord,
+               MAX(total_shopify_paid_orders_nov) AS tot_ord
+        FROM gold_desempeno_pauta_cuts
+        GROUP BY platform
+        """,
+    )
     assert ads["status"] == "ok"
-    assert ads["value"]["shopify_utm_attributed_orders"] == 571
-    assert ads["value"]["shopify_paid_orders_total"] == 1233
-    plats = {p["platform"]: p for p in ads["value"]["by_platform"]}
-    assert plats["meta_ads"]["nov_spend_usd_cents"] == 337114
-    assert plats["google_ads"]["nov_spend_usd_cents"] == 168115
-    assert plats["google_ads"]["nov_attributed_roas"] > plats["meta_ads"]["nov_attributed_roas"]
+    plats = {r["platform"]: r for r in ads["rows"]}
+    assert plats["meta_ads"]["spend"] == 337114
+    assert plats["google_ads"]["spend"] == 168115
+    assert plats["meta_ads"]["utm_ord"] == 571
+    assert plats["meta_ads"]["tot_ord"] == 1233
+    assert (plats["google_ads"]["rev"] / plats["google_ads"]["spend"]) > (plats["meta_ads"]["rev"] / plats["meta_ads"]["spend"])
 
-    # 2. Executive MTD summary & monthly targets
-    exec_m = execute_gold_metric(ctx_fin, cfg, store, "resumen_ejecutivo_negocio")
-    assert exec_m["status"] == "ok"
-    assert exec_m["value"]["mtd_total_paid_orders"] > 1800
-    assert len(exec_m["value"]["monthly_targets_2026_11"]) == 6
-    assert exec_m["value"]["top_selling_variants_mtd"][0]["variant_id"] == "V-001"
+    # 2. Executive MTD summary & monthly targets via generic query_gold_sql
+    exec_m = execute_gold_sql(
+        ctx_fin,
+        cfg,
+        store,
+        "SELECT SUM(mtd_paid_orders) AS ord FROM gold_resumen_ejecutivo_cuts",
+    )
+    assert exec_m["rows"][0]["ord"] > 1800
+    tgts = execute_gold_sql(ctx_fin, cfg, store, "SELECT COUNT(*) AS n FROM operations_targets WHERE period = '2026-11'")
+    assert tgts["rows"][0]["n"] == 6
 
-    # 3. Catalog inventory risk ranking (no SKU ID required)
-    inv_m = execute_gold_metric(ctx_fin, cfg, store, "riesgo_inventario_catalogo")
-    assert inv_m["status"] == "ok"
-    assert inv_m["value"]["lowest_coverage_fba_us"][0]["variant_id"] == "V-001"
-    assert inv_m["value"]["aged_slow_movers"][0]["variant_id"] == "V-076"
+    # 3. Lowest coverage & aged slow movers via generic query_gold_sql
+    low_cov = execute_gold_sql(
+        ctx_fin,
+        cfg,
+        store,
+        "SELECT variant_id FROM gold_cobertura_dias_cuts WHERE pool_id = 'FBA-US' AND coverage_days IS NOT NULL ORDER BY coverage_days ASC LIMIT 1",
+    )
+    assert low_cov["rows"][0]["variant_id"] == "V-001"
+    aged = execute_gold_sql(
+        ctx_fin,
+        cfg,
+        store,
+        "SELECT variant_id FROM gold_stock_envejecido_cuts WHERE coverage_status = 'sin ritmo observable' ORDER BY inventory_cost_total_usd_cents DESC LIMIT 1",
+    )
+    assert aged["rows"][0]["variant_id"] == "V-076"
 
-    # 4. Read-only WITH CTE allowed fairly in text_to_sql baseline
+    # 4. Read-only WITH CTE allowed fairly in text_to_sql_silver baseline
     ctx_sql = AccessGateContext(
         store_id="taller-brumaveta",
         user_id="demo-finanzas",
         role="Finanzas",
         cut_t=CUT_AFTER,
-        mode="text_to_sql",
+        mode="text_to_sql_silver",
     )
     cte_res = execute_sql_readonly_silver(
         ctx_sql,

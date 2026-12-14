@@ -1,4 +1,4 @@
-> **Estado actual:** Todavía no hay código implementado de pipeline, base SQL, ontología ni agente. Este documento es el **Plan 1 (Pipeline de Datos y Ontología)**, **desacoplado** del **Plan 2 ([harness.md](./harness.md))** para poder construir y validar ambos componentes por separado.
+> **Nota histórica (v1 → v2):** Este documento corresponde al plan de diseño inicial (v1, con `RDFLib`/`pySHACL`/`TriG`). En la implementación vigente **v2 (Bloque 5)**, el motor de grafo y búsqueda migró a **PostgreSQL 16 + Apache AGE 1.5.0 (openCypher)** con validación bloqueante transaccional (`graph_validator.py`) e índice documental `ontology.evidence_index` (FTS + `pg_trgm`). Consulta [SPEC.md](../implementation/SPEC.md) y [bloque-05-v2-age-primitivas-completado.md](../implementation/bitacora/bloque-05-v2-age-primitivas-completado.md) para la arquitectura activa.
 
 ---
 

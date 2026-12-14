@@ -134,7 +134,7 @@
     <header>
       <div class="brand">
         <h1>Ecommerce Ontology · Company Brain · Explorador de Grafo Ontológico</h1>
-        <span class="pill">RDFLib + TriG + pySHACL + PROV-O</span>
+        <span class="pill">1 Grafo por Tenant · Apache AGE SCD Tipo 2 · PROV-O</span>
       </div>
       <div style="display:flex; gap:10px; align-items:center;">
         <a class="nav-btn" href="/report">📊 Reporte Experimento Haiku 5.5</a>
@@ -145,14 +145,14 @@
     <div class="toolbar">
       <div class="seg-group" title="Vista del grafo">
         <button class="seg-btn active" id="btn-focus" onclick="setMode('instances','focus')">Foco Casos</button>
-        <button class="seg-btn" id="btn-delta" onclick="setMode('instances','delta')">Solo Delta 18:30</button>
+        <button class="seg-btn" id="btn-delta" onclick="setMode('instances','delta')">Delta SCD2 (último lote)</button>
         <button class="seg-btn" id="btn-full" onclick="setMode('instances','full')">Galaxia Completa</button>
-        <button class="seg-btn" id="btn-schema" onclick="setMode('schema','schema')">Esquema OWL (.ttl)</button>
+        <button class="seg-btn" id="btn-schema" onclick="setMode('schema','schema')">Esquema Semántico</button>
       </div>
 
-      <div class="seg-group" id="cutGroup" title="Corte bitemporal UTC">
-        <button class="seg-btn" id="cut-1400" onclick="setCut('2026-11-23T14:00:00Z')">14:00 UTC (Snapshot)</button>
-        <button class="seg-btn delta-active" id="cut-1830" onclick="setCut('2026-11-23T18:30:00Z')">18:30 UTC (Delta)</button>
+      <div class="seg-group" id="cutGroup" title="Vigencia operativa o auditoría temporal as_of sobre el mismo grafo único">
+        <button class="seg-btn delta-active" id="cut-current" onclick="setCut('')">Vigente (hoy)</button>
+        <button class="seg-btn" id="cut-1400" onclick="setCut('2026-11-23T14:00:00Z')">Auditoría as_of 14:00 UTC</button>
       </div>
 
       <select id="roleSelect" onchange="loadGraph()" title="Rol RBAC">
@@ -172,15 +172,15 @@
       <div class="canvas-wrap">
         <div class="legend" id="legendBox"></div>
         <div class="delta-banner" id="deltaBanner">
-          ★ Halo dorado = nodos y relaciones <strong>nuevos del delta 18:30 UTC</strong> (invisibles en el corte 14:00 UTC)
+          ★ Halo dorado = nodos/versiones <strong>abiertos en el último lote SCD Tipo 2</strong> · ⊘ Gris punteado = <strong>versiones históricas cerradas</strong> en el mismo grafo único <code>tenant_taller_brumaveta</code>
         </div>
         <div id="network"></div>
       </div>
 
       <aside class="inspector" id="inspector">
         <div class="ins-empty">
-          <strong>Haz clic en cualquier nodo del grafo</strong> para inspeccionar su URI semántica, propiedades literales, relaciones conectadas y abrir evidencia <code>PROV-O</code> saneada (PDF, correos, CSV).<br /><br />
-          <strong>Prueba el efecto bitemporal:</strong> cambia arriba entre <code>14:00 UTC</code> y <code>18:30 UTC</code> o activa <code>Solo Delta 18:30</code> para ver aparecer <code>supplier_eta_update.pdf</code>, <code>BILL-01608</code>, <code>BP-BILL-00712</code> y el reembolso tardío <code>81000004668</code>.<br /><br />
+          <strong>Haz clic en cualquier nodo del grafo único <code>tenant_taller_brumaveta</code></strong> para inspeccionar su URI semántica, vigencias <code>valid_from / valid_to / is_current</code> (SCD Tipo 2), relaciones conectadas y evidencia <code>PROV-O</code> saneada.<br /><br />
+          <strong>Auditoría temporal sin duplicar grafos:</strong> por defecto ves el estado <code>Vigente (hoy)</code>; activa <code>Auditoría as_of 14:00 UTC</code> o <code>Delta SCD2</code> para ver qué versiones se cerraron y cuáles se abrieron sobre el <strong>mismo grafo único</strong>.<br /><br />
           <strong>Prueba RBAC en vivo:</strong> cambia el selector de rol a <code>Compras</code>, <code>Marketing</code> o <code>Soporte</code> y observa cómo desaparecen los nodos financieros restringidos.
         </div>
       </aside>
@@ -188,14 +188,14 @@
 
     <footer>
       <div id="statsLeft">Cargando grafo...</div>
-      <div id="statsRight">Taller Brumaveta · Grafo nombrado TriG validado por pySHACL</div>
+      <div id="statsRight">Taller Brumaveta · Grafo persistido en PostgreSQL + Apache AGE con validación bloqueante</div>
     </footer>
   </div>
 
   <script>
     let currentView = 'instances';
     let currentScope = 'focus';
-    let currentCut = '2026-11-23T18:30:00Z';
+    let currentCut = '';
     let initialFocusNode = null;
     let hierarchical = false;
     let network = null;
@@ -204,12 +204,13 @@
     let edgesDS = null;
     let hiddenTypes = new Set();
 
-    // Support direct deep links from the HTML report (e.g. /graph?scope=delta&cut_t=...&role=Compras&node=PO-DEMO-20261116)
+    // Support direct deep links from the HTML report (e.g. /graph?scope=delta&as_of=...&role=Compras&node=PO-DEMO-20261116)
     (function initFromQueryParams() {
       const qs = new URLSearchParams(window.location.search);
       if (qs.get('view') === 'schema' || qs.get('view') === 'instances') currentView = qs.get('view');
       if (['focus', 'delta', 'full', 'schema'].includes(qs.get('scope') || '')) currentScope = qs.get('scope');
-      if (qs.get('cut_t')) currentCut = qs.get('cut_t');
+      if (qs.get('as_of')) currentCut = qs.get('as_of');
+      else if (qs.get('cut_t')) currentCut = qs.get('cut_t');
       const r = qs.get('role');
       if (r && ['Finanzas', 'Compras', 'Marketing', 'Soporte'].includes(r)) {
         document.getElementById('roleSelect').value = r;
@@ -224,10 +225,10 @@
       else if (currentScope === 'delta') document.getElementById('btn-delta').classList.add('active');
       else document.getElementById('btn-full').classList.add('active');
 
+      const cCur = document.getElementById('cut-current');
       const c14 = document.getElementById('cut-1400');
-      const c18 = document.getElementById('cut-1830');
+      cCur.className = 'seg-btn' + (!currentCut || currentCut.includes('18:30') ? ' delta-active' : '');
       c14.className = 'seg-btn' + (currentCut.includes('14:00') ? ' active' : '');
-      c18.className = 'seg-btn' + (currentCut.includes('18:30') ? ' delta-active' : '');
       document.getElementById('cutGroup').style.opacity = currentView === 'schema' ? '0.4' : '1';
       document.getElementById('roleSelect').style.opacity = currentView === 'schema' ? '0.4' : '1';
     }
@@ -235,7 +236,7 @@
     function setMode(view, scope) {
       currentView = view;
       currentScope = scope;
-      if (scope === 'delta') currentCut = '2026-11-23T18:30:00Z';
+      if (scope === 'delta') currentCut = '';
       hiddenTypes.clear();
       updateToolbarUI();
       loadGraph();
@@ -261,8 +262,9 @@
 
     async function loadGraph() {
       const role = document.getElementById('roleSelect').value;
-      document.getElementById('statsLeft').textContent = 'Consultando grafo RDF/TriG...';
-      const url = `/api/ontology/graph?view=${encodeURIComponent(currentView)}&scope=${encodeURIComponent(currentScope)}&cut_t=${encodeURIComponent(currentCut)}&role=${encodeURIComponent(role)}`;
+      document.getElementById('statsLeft').textContent = 'Consultando grafo único tenant_taller_brumaveta en PostgreSQL + Apache AGE...';
+      const cutParam = currentCut ? `&as_of=${encodeURIComponent(currentCut)}` : '';
+      const url = `/api/ontology/graph?view=${encodeURIComponent(currentView)}&scope=${encodeURIComponent(currentScope)}${cutParam}&role=${encodeURIComponent(role)}`;
       const resp = await fetch(url, {
         headers: { 'X-Ontology-Role': role, 'X-Ontology-Store': 'taller-brumaveta' }
       });
@@ -275,11 +277,14 @@
       renderNetwork(rawData);
 
       const st = rawData.stats || {};
-      const deltaMsg = st.delta_new_nodes > 0 ? ` | ★ ${st.delta_new_nodes} nodos nuevos en delta 18:30` : '';
+      const gName = rawData.graph_name || 'tenant_taller_brumaveta';
+      const modeLabel = rawData.mode_temporal === 'as_of' ? `as_of=${rawData.as_of}` : 'Vigente (is_current=true)';
+      const deltaMsg = st.delta_new_nodes > 0 ? ` | ★ ${st.delta_new_nodes} abiertas` : '';
+      const closedMsg = st.delta_closed_nodes > 0 ? ` / ⊘ ${st.delta_closed_nodes} cerradas SCD2` : '';
       document.getElementById('statsLeft').textContent =
-        `Vista: ${rawData.view}/${rawData.scope} | Nodos: ${st.node_count} | Aristas: ${st.edge_count} | Triples totales en corte: ${st.total_triples}${deltaMsg}`;
+        `Grafo: ${gName} (${modeLabel}) | Vista: ${rawData.view}/${rawData.scope} | Nodos: ${st.node_count} | Aristas: ${st.edge_count}${deltaMsg}${closedMsg}`;
       document.getElementById('deltaBanner').style.display =
-        (rawData.view === 'instances' && st.delta_new_nodes > 0) ? 'block' : 'none';
+        (rawData.view === 'instances' && (st.delta_new_nodes > 0 || st.delta_closed_nodes > 0)) ? 'block' : 'none';
     }
 
     function renderLegend(data) {
@@ -307,23 +312,26 @@
         .map(n => {
           visibleNodeIds.add(n.id);
           const isDelta = Boolean(n.is_delta_new);
+          const isClosed = Boolean(n.is_scd2_closed);
           const isEvidence = n.type === 'Evidencia' || n.type === 'CorreoOperativo';
           return {
             id: n.id,
             label: n.label,
-            title: `${n.type}: ${n.id}${isDelta ? ' ★ NUEVO EN DELTA 18:30' : ''}`,
+            title: `${n.type}: ${n.id}${isDelta ? ' ★ NUEVA VERSIÓN SCD2' : ''}${isClosed ? ' ⊘ VERSIÓN CERRADA SCD2' : ''}`,
             shape: isEvidence ? 'box' : (data.view === 'schema' ? 'box' : 'dot'),
+            shapeProperties: isClosed ? { borderDashes: [5, 5] } : undefined,
+            opacity: isClosed ? 0.62 : 1.0,
             size: isDelta ? 24 : (['Variante', 'OrdenCompra', 'FacturaProveedor', 'DisputaCargo3PL', 'RecargoRuta'].includes(n.type) ? 20 : 15),
-            borderWidth: isDelta ? 3.5 : 1.6,
+            borderWidth: isDelta ? 3.5 : (isClosed ? 2.2 : 1.6),
             color: {
               background: n.color,
-              border: isDelta ? '#fbbf24' : '#0b1020',
+              border: isDelta ? '#fbbf24' : (isClosed ? '#94a3b8' : '#0b1020'),
               highlight: { background: '#ffffff', border: '#38bdf8' },
               hover: { background: n.color, border: '#ffffff' }
             },
             shadow: isDelta ? { enabled: true, color: 'rgba(251, 191, 36, 0.85)', size: 18, x: 0, y: 0 } : { enabled: true, color: 'rgba(0,0,0,0.45)', size: 8, x: 0, y: 2 },
             font: {
-              color: isEvidence || data.view === 'schema' ? '#04101c' : '#e2ecff',
+              color: isEvidence || data.view === 'schema' ? '#04101c' : (isClosed ? '#94a3b8' : '#e2ecff'),
               size: isDelta ? 13 : 11,
               face: 'system-ui, sans-serif',
               bold: isDelta
@@ -466,7 +474,8 @@
       const role = document.getElementById('roleSelect').value;
       const box = document.getElementById('evResult');
       box.innerHTML = '<pre class="ev-box">Consultando /api/evidence con revalidación RBAC y corte...</pre>';
-      const resp = await fetch(`/api/evidence/${encodeURIComponent(evId)}?cut_t=${encodeURIComponent(currentCut)}`, {
+      const qs = currentCut ? `?as_of=${encodeURIComponent(currentCut)}` : '';
+      const resp = await fetch(`/api/evidence/${encodeURIComponent(evId)}${qs}`, {
         headers: { 'X-Ontology-Role': role, 'X-Ontology-Store': 'taller-brumaveta' }
       });
       const data = await resp.json();

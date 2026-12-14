@@ -126,6 +126,7 @@ def test_01_health_ui_and_published_cuts(http_client: httpx.Client):
 
     g_schema = http_client.get("/api/ontology/graph", params={"view": "schema"}, headers=_headers("Finanzas"))
     assert g_schema.status_code == 200
+    assert g_schema.json()["backend"] == "postgresql_apache_age"
     assert g_schema.json()["stats"]["node_count"] >= 20
 
     g_1830 = http_client.get(
@@ -134,6 +135,7 @@ def test_01_health_ui_and_published_cuts(http_client: httpx.Client):
         headers=_headers("Finanzas"),
     )
     assert g_1830.status_code == 200
+    assert g_1830.json()["backend"] == "postgresql_apache_age"
     assert g_1830.json()["stats"]["delta_new_nodes"] >= 5
 
     g_sop = http_client.get(
@@ -279,7 +281,7 @@ def test_05_e2e_proposals_lifecycle_and_zero_hardcoded_secrets(http_client: http
             "cut_t": CUT_BEFORE,
             "title": "Reclamo de crédito 3PL-US (64 líneas / USD 258.60)",
             "description": "Expediente de disputa contra SUP-3PL-US por 58 sobrepesos <=167g y 6 cancelados.",
-            "evidence_ids": ["ev-3pl-rate-card-corte-20261123T1400Z"],
+            "evidence_ids": ["ev-3pl-rate-card"],
             "payload": {"total_disputable_usd_cents": 25860},
         },
     )

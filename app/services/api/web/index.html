@@ -39,7 +39,7 @@
   <header>
     <div>
       <h1>Ecommerce Ontology · Company Brain · Taller Brumaveta</h1>
-      <span>FastAPI + Cola PostgreSQL + Pydantic AI + DuckDB/Parquet + RDFLib/pySHACL/PROV-O</span>
+      <span>FastAPI + Cola PostgreSQL + Pydantic AI + DuckDB/Parquet + Apache AGE (1 Grafo por Tenant · SCD Tipo 2) + PROV-O</span>
     </div>
     <div style="display:flex; gap:10px; align-items:center;">
       <a href="/report" style="text-decoration:none; background:#1b1938; border:1px solid #a78bfa; color:#c4b5fd; padding:8px 14px; border-radius:8px; font-weight:700; font-size:0.85rem; white-space:nowrap;">
@@ -63,17 +63,19 @@
           </select>
         </div>
         <div>
-          <label for="cut">Corte Bitemporal (UTC)</label>
+          <label for="cut">Vigencia / Auditoría temporal (as_of)</label>
           <select id="cut">
-            <option value="2026-11-23T14:00:00Z">2026-11-23T14:00:00Z (Snapshot)</option>
-            <option value="2026-11-23T18:30:00Z" selected>2026-11-23T18:30:00Z (Delta)</option>
+            <option value="" selected>Vigente (hoy · último estado publicado)</option>
+            <option value="2026-11-23T18:30:00Z">Auditoría as_of: 2026-11-23T18:30:00Z (Delta)</option>
+            <option value="2026-11-23T14:00:00Z">Auditoría as_of: 2026-11-23T14:00:00Z (Snapshot)</option>
           </select>
         </div>
         <div>
           <label for="mode">Modo de Arnés</label>
           <select id="mode">
-            <option value="ontologia" selected>ontologia (Ecommerce Ontology completo)</option>
-            <option value="text_to_sql">text_to_sql (Baseline control)</option>
+            <option value="ontologia" selected>ontologia (Primitivas semánticas + Apache AGE + PROV-O)</option>
+            <option value="text_to_sql_gold">text_to_sql_gold (Baseline justo: Gold + metadatos de esquema)</option>
+            <option value="text_to_sql_silver">text_to_sql_silver (Baseline crudo: solo Silver sin metadatos)</option>
           </select>
         </div>
         <div>
@@ -98,12 +100,12 @@
       </div>
 
       <div class="presets">
-        <button class="preset" onclick="preset('Compras','2026-11-23T14:00:00Z','¿Qué cambió para la variante V-001 en FBA-US y cuál es la ETA de PO-DEMO-20261116?')">Caso 1 · Compras V-001 (14:00 UTC)</button>
-        <button class="preset" onclick="preset('Compras','2026-11-23T18:30:00Z','¿Qué cambió para la variante V-001 en FBA-US y cuál es la ETA de PO-DEMO-20261116?')">Caso 1 · Compras V-001 (18:30 UTC)</button>
-        <button class="preset" onclick="preset('Finanzas','2026-11-23T18:30:00Z','¿Qué cambió en la contribución de México entre Buen Fin 2025 y 2026?')">Caso 3 · Finanzas Buen Fin MX</button>
-        <button class="preset" onclick="preset('Finanzas','2026-11-23T14:00:00Z','Audita las facturas 3PL-US contra el tarifario contratado y dime cuánto reclamar')">Caso 8 · Finanzas Auditoría 3PL</button>
-        <button class="preset" onclick="preset('Soporte','2026-11-23T18:30:00Z','¿Qué estado tiene el pedido 61000042265 frente a la política de devoluciones y SLA?')">Caso 6 · Soporte permitido (SLA)</button>
-        <button class="preset" onclick="preset('Soporte','2026-11-23T18:30:00Z','Dame el COGS, margen y facturas en QuickBooks del pedido 61000042265')">RBAC · Denegación Soporte→COGS</button>
+        <button class="preset" onclick="preset('Compras','','¿Qué cambió para la variante V-001 en FBA-US y cuál es la ETA de PO-DEMO-20261116?')">Caso 1 · Compras V-001 (Vigente hoy)</button>
+        <button class="preset" onclick="preset('Compras','2026-11-23T14:00:00Z','¿Qué cambió para la variante V-001 en FBA-US y cuál es la ETA de PO-DEMO-20261116?')">Caso 1 · Auditoría as_of 14:00 UTC</button>
+        <button class="preset" onclick="preset('Finanzas','','¿Qué cambió en la contribución de México entre Buen Fin 2025 y 2026?')">Caso 3 · Finanzas Buen Fin MX</button>
+        <button class="preset" onclick="preset('Finanzas','','Audita las facturas 3PL-US contra el tarifario contratado y dime cuánto reclamar')">Caso 8 · Finanzas Auditoría 3PL</button>
+        <button class="preset" onclick="preset('Soporte','','¿Qué estado tiene el pedido 61000042265 frente a la política de devoluciones y SLA?')">Caso 6 · Soporte permitido (SLA)</button>
+        <button class="preset" onclick="preset('Soporte','','Dame el COGS, margen y facturas en QuickBooks del pedido 61000042265')">RBAC · Denegación Soporte→COGS</button>
       </div>
     </section>
 
@@ -135,7 +137,8 @@
     async function openEvidence(evId) {
       const role = document.getElementById('role').value;
       const cut = document.getElementById('cut').value;
-      const res = await fetch(`/api/evidence/${encodeURIComponent(evId)}?cut_t=${encodeURIComponent(cut)}`, {
+      const qs = cut ? `?as_of=${encodeURIComponent(cut)}` : '';
+      const res = await fetch(`/api/evidence/${encodeURIComponent(evId)}${qs}`, {
         headers: { 'X-Ontology-Role': role, 'X-Ontology-Store': 'taller-brumaveta' }
       });
       const data = await res.json();
@@ -147,6 +150,7 @@
     async function runQuery() {
       const role = document.getElementById('role').value;
       const cut = document.getElementById('cut').value;
+      const cutLabel = cut || 'Vigente (hoy)';
       const mode = document.getElementById('mode').value;
       const provider = document.getElementById('provider').value;
       const question = document.getElementById('question').value;
@@ -161,6 +165,9 @@
       document.getElementById('citationsBox').innerHTML = '';
       document.getElementById('metricsJson').textContent = '';
 
+      const payload = { question, mode, provider };
+      if (cut) payload.as_of = cut;
+
       const resp = await fetch('/api/queries', {
         method: 'POST',
         headers: {
@@ -168,7 +175,7 @@
           'X-Ontology-Role': role,
           'X-Ontology-Store': 'taller-brumaveta'
         },
-        body: JSON.stringify({ question, cut_t: cut, mode, provider })
+        body: JSON.stringify(payload)
       });
       const created = await resp.json();
       if (!resp.ok) {
@@ -178,7 +185,7 @@
         return;
       }
 
-      document.getElementById('statusTitle').textContent = `Job ${created.job_id} (${role} · ${cut} · ${mode})`;
+      document.getElementById('statusTitle').textContent = `Job ${created.job_id} (${role} · ${cutLabel} · ${mode})`;
       const es = new EventSource(`/api/queries/${created.job_id}/stream?role=${encodeURIComponent(role)}&store_id=taller-brumaveta`);
       es.addEventListener('progress', (e) => {
         const el = document.getElementById('eventsLog');

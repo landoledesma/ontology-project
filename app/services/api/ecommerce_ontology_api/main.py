@@ -13,9 +13,9 @@ from sse_starlette.sse import EventSourceResponse
 
 from ecommerce_ontology_api.graph_view import build_instances_graph, build_schema_graph
 from ecommerce_ontology_core.auth import AuthError, get_auth_provider
-from ecommerce_ontology_core.db import get_conn, run_migrations
+from ecommerce_ontology_core.db import get_conn, get_latest_published_cut, run_migrations
+from ecommerce_ontology_core.graph_store import age_graph_name_for_tenant
 from ecommerce_ontology_core.models import (
-    CUT_BEFORE,
     AgentMode,
     SessionContext,
     normalize_cut,
@@ -29,8 +29,8 @@ WEB_DIR = Path(__file__).resolve().parents[1] / "web"
 
 app = FastAPI(
     title="Ecommerce Ontology · Company Brain API · Taller Brumaveta",
-    version="1.0.0",
-    description="API FastAPI desacoplada sobre cola PostgreSQL, Gold Parquet en Azurite/Blob y ontologia TriG/PROV-O.",
+    version="3.0.0",
+    description="API FastAPI desacoplada sobre cola PostgreSQL, Gold Parquet en Azurite/Blob y grafo unico por tenant en PostgreSQL + Apache AGE (SCD Tipo 2) + PROV-O.",
 )
 
 
@@ -52,7 +52,8 @@ def get_session(request: Request) -> SessionContext:
 
 class CreateQueryRequest(BaseModel):
     question: str = Field(..., min_length=2)
-    cut_t: str = Field(default=CUT_BEFORE)
+    cut_t: str | None = Field(default=None)
+    as_of: str | None = Field(default=None)
     mode: AgentMode = Field(default="ontologia")
     provider: str | None = Field(default=None)
     model: str | None = Field(default=None)
@@ -60,7 +61,8 @@ class CreateQueryRequest(BaseModel):
 
 
 class CreateProposalRequest(BaseModel):
-    cut_t: str = Field(default=CUT_BEFORE)
+    cut_t: str | None = Field(default=None)
+    as_of: str | None = Field(default=None)
     title: str = Field(..., min_length=3)
     description: str = Field(..., min_length=3)
     evidence_ids: list[str] = Field(default_factory=list)
@@ -86,6 +88,11 @@ def graph_ui() -> HTMLResponse:
 @app.get("/report", response_class=HTMLResponse)
 def report_ui() -> HTMLResponse:
     report_path = WEB_DIR / "report.html"
+    if not report_path.exists():
+        return HTMLResponse(
+            content="<html><body style='font-family:sans-serif;background:#070b16;color:#e8effa;padding:32px'><h1>Reporte v2 en preparación</h1><p>Las corridas previas de v1 fueron eliminadas. Ejecuta <code>run-experiment</code> v2 para publicar el reporte justo.</p></body></html>",
+            status_code=200,
+        )
     return HTMLResponse(content=report_path.read_text(encoding="utf-8"))
 
 
@@ -94,7 +101,8 @@ def get_ontology_graph(
     request: Request,
     view: Literal["instances", "schema"] = Query(default="instances"),
     scope: Literal["focus", "full", "delta", "schema"] = Query(default="focus"),
-    cut_t: str = Query(default="2026-11-23T18:30:00Z"),
+    cut_t: str | None = Query(default=None),
+    as_of: str | None = Query(default=None),
     role: str | None = Query(default=None),
     store_id: str | None = Query(default=None),
 ) -> dict[str, Any]:
@@ -114,7 +122,15 @@ def get_ontology_graph(
 
     store = get_storage(cfg)
     inst_scope: Literal["focus", "full", "delta"] = scope if scope in ("focus", "full", "delta") else "focus"
-    return build_instances_graph(cfg, store, cut_t=cut_t, role=session.role, scope=inst_scope)
+    return build_instances_graph(
+        cfg,
+        store,
+        cut_t=cut_t,
+        as_of=as_of,
+        role=session.role,
+        scope=inst_scope,
+        store_id=session.store_id,
+    )
 
 
 @app.get("/health")
@@ -181,8 +197,11 @@ def list_cuts(session: SessionContext = Depends(get_session)) -> dict[str, Any]:
                 }
                 for r in cur.fetchall()
             ]
+    latest_cut = get_latest_published_cut(cfg, session.store_id)
     return {
         "store_id": session.store_id,
+        "tenant_graph": age_graph_name_for_tenant(session.store_id),
+        "latest_cut_t": latest_cut,
         "role": session.role,
         "graphs": graphs,
         "gold_datasets": gold_datasets,
@@ -195,7 +214,9 @@ def create_query_job(
     session: SessionContext = Depends(get_session),
 ) -> dict[str, Any]:
     cfg = get_settings()
-    canonical_cut = normalize_cut(body.cut_t)
+    raw_as_of = body.as_of if body.as_of is not None else body.cut_t
+    is_current = raw_as_of is None or not str(raw_as_of).strip() or str(raw_as_of).strip().lower() in ("latest", "current", "now", "hoy")
+    stored_cut = "latest" if is_current else normalize_cut(str(raw_as_of))
     provider = (body.provider or cfg.llm_provider).strip().lower()
     if body.model:
         model = body.model
@@ -242,7 +263,7 @@ def create_query_job(
                     session.store_id,
                     session.user_id,
                     session.role,
-                    canonical_cut,
+                    stored_cut,
                     body.mode,
                     provider,
                     model,
@@ -376,17 +397,22 @@ async def stream_query_job(
 @app.get("/api/evidence/{evidence_id}")
 def get_evidence(
     evidence_id: str,
-    cut_t: str = Query(default=CUT_BEFORE),
+    cut_t: str | None = Query(default=None),
+    as_of: str | None = Query(default=None),
     session: SessionContext = Depends(get_session),
 ) -> dict[str, Any]:
     cfg = get_settings()
     store = get_storage(cfg)
+    raw_as_of = as_of if as_of is not None else cut_t
+    is_current = raw_as_of is None or not str(raw_as_of).strip() or str(raw_as_of).strip().lower() in ("latest", "current", "now", "hoy")
+    effective_cut = get_latest_published_cut(cfg, session.store_id) if is_current else normalize_cut(str(raw_as_of))
     gate = AccessGateContext(
         store_id=session.store_id,
         user_id=session.user_id,
         role=session.role,
-        cut_t=normalize_cut(cut_t),
+        cut_t=effective_cut,
         mode="ontologia",
+        use_current_state=is_current,
     )
     try:
         res = execute_evidence_lookup(gate, cfg, store, evidence_id)
@@ -404,7 +430,12 @@ def create_proposal(
 ) -> dict[str, Any]:
     cfg = get_settings()
     proposal_id = f"prop-{uuid.uuid4().hex[:10]}"
-    canonical_cut = normalize_cut(body.cut_t)
+    raw_as_of = body.as_of if body.as_of is not None else body.cut_t
+    canonical_cut = (
+        get_latest_published_cut(cfg, session.store_id)
+        if (raw_as_of is None or not str(raw_as_of).strip() or str(raw_as_of).strip().lower() in ("latest", "current", "now", "hoy"))
+        else normalize_cut(str(raw_as_of))
+    )
     with get_conn(cfg) as conn:
         with conn.cursor() as cur:
             cur.execute(

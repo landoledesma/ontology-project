@@ -1,0 +1,676 @@
+{
+  "version": "4.1.0",
+  "domain": "Taller Brumaveta",
+  "graph_backend": "postgresql_apache_age",
+  "terms": {
+    "stock_vendible": {
+      "label": "Stock vendible al corte",
+      "definition": "Unidades fisicas menos reservadas (on_hand - committed) con known_at <= T y extracted_at <= T, sin duplicar grupos fisicos compartidos ni sumar ordenes de compra abiertas.",
+      "sql_table": "gold_stock_vendible_cuts",
+      "allowed_roles": ["Finanzas", "Compras"]
+    },
+    "ritmo_7d": {
+      "label": "Ritmo diario de despachos (7 dias UTC completos)",
+      "definition": "Despachos acumulados de los 7 dias UTC completos previos al corte divididos entre 7.0 por grupo fisico compartido (sumando todas las rutas que consumen el mismo almacen).",
+      "sql_table": "gold_cobertura_dias_cuts",
+      "allowed_roles": ["Finanzas", "Compras"]
+    },
+    "cobertura_dias": {
+      "label": "Cobertura de inventario en dias",
+      "definition": "stock_vendible / ritmo_7d redondeado a 2 decimales; se reporta 'sin ritmo observable' cuando ritmo_7d = 0.",
+      "sql_table": "gold_cobertura_dias_cuts",
+      "allowed_roles": ["Finanzas", "Compras"]
+    },
+    "revision_eta_vigente": {
+      "label": "Revision ETA vigente",
+      "definition": "Ultima revision de llegada prevista (ETA) conocida y extraida al corte T respaldada por evidencia obligatoria PROV-O (relacion WAS_DERIVED_FROM en Apache AGE).",
+      "sql_table": "gold_reposicion_abierta_cuts",
+      "allowed_roles": ["Finanzas", "Compras"]
+    },
+    "promocion_expuesta": {
+      "label": "Promocion expuesta",
+      "definition": "Promocion aprobada al corte T cuya ventana activa coincide con riesgo de cobertura o retraso de reposicion.",
+      "sql_table": "gold_promociones_expuestas_cuts",
+      "allowed_roles": ["Finanzas", "Compras", "Marketing"]
+    },
+    "reembolso_al_corte": {
+      "label": "Reembolso bitemporal al corte",
+      "definition": "Reembolso Shopify filtrado por known_at <= T y extracted_at <= T, deduplicado por (refund_id, line_item_id). Un reembolso conocido despues de T nunca entra en el corte T.",
+      "sql_table": "gold_reembolsos_shopify_cuts",
+      "allowed_roles": ["Finanzas", "Soporte"]
+    },
+    "cohorte_buen_fin": {
+      "label": "Cohorte comparable estacional",
+      "definition": "Pedidos pagados de la misma ventana estacional comparados a igual corte de madurez entre anos, al FX diario del evento y excluyendo cargos de importacion pagados por el comprador.",
+      "sql_table": "gold_buen_fin_mx_cohorts",
+      "allowed_roles": ["Finanzas"]
+    },
+    "recargo_agregado": {
+      "label": "Recargo logistico agregado por ruta",
+      "definition": "Recargo logistico de nivel ruta que se resta una sola vez al consolidado del mercado, nunca prorrateado por pedido individual.",
+      "sql_table": "gold_buen_fin_mx_cohorts",
+      "allowed_roles": ["Finanzas"]
+    },
+    "saldo_conciliado": {
+      "label": "Saldo conciliado en banco",
+      "definition": "Efectivo confirmado en cuenta bancaria principal del balance, separado estrictamente de cuentas clearing y estimaciones de liquidacion.",
+      "sql_table": "gold_caja_tesoreria_cuts",
+      "allowed_roles": ["Finanzas"]
+    },
+    "estimacion_liquidacion": {
+      "label": "Estimacion de liquidacion pendiente",
+      "definition": "Prevision de abono futuro de un marketplace (bandera is_estimate = true), nunca equivalente a un deposito bancario confirmado.",
+      "sql_table": "gold_caja_tesoreria_cuts",
+      "allowed_roles": ["Finanzas"]
+    },
+    "recepcion_parcial": {
+      "label": "Recepcion parcial y facturas por recepcion",
+      "definition": "Cada recepcion fisica de una orden de compra enlaza a su factura de proveedor correspondiente; nunca deduplicar facturas solo porque compartan el mismo importe.",
+      "sql_table": "gold_conciliacion_po_facturas_cuts",
+      "allowed_roles": ["Finanzas", "Compras"]
+    },
+    "gasto_diario_fx": {
+      "label": "Conciliacion gasto diario de medios al FX diario",
+      "definition": "Conciliacion de facturas mensuales de medios contra el gasto diario por cuenta convertido al tipo de cambio del dia del evento, evitando doble conteo.",
+      "sql_table": "gold_conciliacion_meta_nov",
+      "allowed_roles": ["Finanzas", "Marketing"]
+    },
+    "flete_retorno": {
+      "label": "Flete de retorno separado de reembolso y restock",
+      "definition": "Cargo logistico de devolucion analizado por separado del reembolso y la reincorporacion de inventario, contrastado contra politicas vigentes de devolucion y SLA en evidencia/.",
+      "sql_table": "gold_eventos_devolucion_cuts",
+      "allowed_roles": ["Finanzas"]
+    },
+    "elegibilidad_devolucion": {
+      "label": "Lente de solo lectura para Soporte (SLA y politica)",
+      "definition": "Estado operativo del pedido, dias en transito frente a la ventana SLA vigente, ticket asociado y guia de politica sin exponer COGS, margenes ni contabilidad.",
+      "sql_table": "gold_consulta_soporte_pedido_cuts",
+      "allowed_roles": ["Finanzas", "Soporte"]
+    },
+    "stock_envejecido": {
+      "label": "Inventario envejecido y politica comercial",
+      "definition": "Variantes de baja o nula rotacion sumando existencias vendibles por bodega y valoradas a costo estandar; cualquier escenario de liquidacion debe contrastarse contra la politica comercial vigente en evidencia/ y marcarse como proyeccion.",
+      "sql_table": "gold_stock_envejecido_cuts",
+      "allowed_roles": ["Finanzas", "Compras"]
+    },
+    "sobrecobro_3pl_disputable": {
+      "label": "Auditoria contractual de cargos 3PL",
+      "definition": "Lineas de facturacion de bodega que incumplen el tarifario contractual vigente en evidencia/ (por peso real mal clasificado o cargos sobre pedidos cancelados).",
+      "sql_table": "gold_auditoria_3pl_resumen",
+      "allowed_roles": ["Finanzas"]
+    },
+    "tasa_ficha_a_carrito": {
+      "label": "Embudo CRO por dispositivo y afinidad poscompra",
+      "definition": "Tasa de conversion de vista de ficha (PDP) a carrito por grupo de producto y dispositivo, junto con ranking de variantes de otros productos co-compradas en pedidos pagados.",
+      "sql_table": "gold_embudo_cro_movil",
+      "allowed_roles": ["Finanzas", "Marketing"]
+    },
+    "desempeno_pauta_canales": {
+      "label": "Desempeno de pauta por plataforma y atribucion UTM",
+      "definition": "Gasto diario al FX del evento, clics, pedidos/ingresos Shopify atribuidos por UTM y ROAS comparativo entre periodos, reportando siempre cobertura de atribucion y ausencia de UTM en marketplaces.",
+      "sql_table": "gold_desempeno_pauta_cuts",
+      "allowed_roles": ["Finanzas", "Marketing"]
+    },
+    "resumen_ejecutivo_negocio": {
+      "label": "Resumen ejecutivo MTD del negocio, metas y top SKUs",
+      "definition": "Ventas pagadas MTD por ruta y mercado al FX diario, desempeno del dia previo frente al promedio de 7 dias, avance contra metas aprobadas y ranking de variantes.",
+      "sql_table": "gold_resumen_ejecutivo_cuts",
+      "allowed_roles": ["Finanzas"]
+    }
+  },
+  "gold_tables": {
+    "gold_cobertura_dias_cuts": {
+      "description": "Inventario vendible, despachos ultimos 7d UTC completos por grupo fisico compartido, ritmo diario y cobertura en dias por variante y bodega.",
+      "grain": "variant_id x pool_id (pre-filtrado al corte T en ontologia)",
+      "has_cut_t": true,
+      "unit_currency": "unidades / dias",
+      "allowed_roles": ["Finanzas", "Compras"],
+      "key_columns": ["variant_id", "sku", "pool_id", "available", "shipments_7d_total", "daily_rate_7d", "coverage_days", "coverage_status"],
+      "columns": {
+        "cut_t": "Corte bitemporal UTC (ISO-8601)",
+        "variant_id": "ID de variante",
+        "sku": "Codigo SKU",
+        "title": "Nombre del producto/variante",
+        "pool_id": "Grupo fisico de stock (FBA-US, 3PL-US)",
+        "on_hand": "Unidades fisicas",
+        "committed": "Unidades reservadas",
+        "available": "Stock vendible (on_hand - committed)",
+        "shipments_7d_amz_us": "Despachos 7d en ruta AMZ-US",
+        "shipments_7d_amz_mx": "Despachos 7d en ruta AMZ-MX-REMOTE",
+        "shipments_7d_total": "Despachos 7d totales del grupo fisico",
+        "daily_rate_7d": "Ritmo diario (shipments_7d_total / 7.0)",
+        "coverage_days": "Dias de cobertura (NULL si ritmo=0)",
+        "coverage_status": "'ok' o 'sin ritmo observable'",
+        "freshness_at": "Timestamp de frescura"
+      }
+    },
+    "gold_stock_vendible_cuts": {
+      "description": "Stock vendible reconciliado contra inventario diario FBA con identificadores de catalogo SKU/ASIN/FNSKU.",
+      "grain": "variant_id x pool_id (pre-filtrado al corte T en ontologia)",
+      "has_cut_t": true,
+      "unit_currency": "unidades",
+      "allowed_roles": ["Finanzas", "Compras"],
+      "key_columns": ["variant_id", "product_id", "sku", "pool_id", "on_hand", "committed", "available", "reconciled_with_fba_daily"],
+      "columns": {
+        "cut_t": "Corte bitemporal UTC",
+        "variant_id": "ID variante",
+        "product_id": "ID producto",
+        "sku": "SKU",
+        "title": "Titulo",
+        "asin": "Amazon ASIN",
+        "fnsku": "Amazon FNSKU",
+        "amazon_mx_eligible": "Elegibilidad Remote Fulfillment MX",
+        "pool_id": "Grupo fisico (FBA-US, 3PL-US)",
+        "on_hand": "Unidades fisicas",
+        "committed": "Unidades reservadas",
+        "available": "Unidades vendibles",
+        "fba_daily_available": "Saldo reportado en FBA daily",
+        "reconciled_with_fba_daily": "Booleano de reconciliacion",
+        "freshness_at": "Frescura UTC"
+      }
+    },
+    "gold_reposicion_abierta_cuts": {
+      "description": "Ordenes de compra y revision vigente de fecha estimada de llegada (ETA) al corte T para todas las variantes del catalogo.",
+      "grain": "purchase_order_id (pre-filtrado al corte T en ontologia)",
+      "has_cut_t": true,
+      "unit_currency": "unidades / USD cents",
+      "allowed_roles": ["Finanzas", "Compras"],
+      "key_columns": ["purchase_order_id", "variant_id", "pool_id", "supplier_id", "quantity", "expected_at", "status", "known_at"],
+      "columns": {
+        "cut_t": "Corte bitemporal UTC",
+        "purchase_order_id": "ID de orden de compra",
+        "pool_id": "Destino (FBA-US, 3PL-US)",
+        "variant_id": "Variante repuesta",
+        "sku": "SKU",
+        "title": "Titulo",
+        "supplier_id": "ID de proveedor",
+        "quantity": "Cantidad ordenada",
+        "unit_cost_usd_cents": "Costo unitario en centavos USD",
+        "terms_days": "Plazo de pago en dias",
+        "ordered_at": "Fecha de orden",
+        "expected_at": "ETA vigente al corte",
+        "status": "Estado (open, eta_updated, received, closed)",
+        "known_at": "Fecha de conocimiento de la revision",
+        "extracted_at": "Fecha de extraccion",
+        "source_path": "Ruta fuente",
+        "source_row": "Fila fuente"
+      }
+    },
+    "gold_promociones_expuestas_cuts": {
+      "description": "Promociones aprobadas por variante, canal y pais destino al corte T.",
+      "grain": "promotion_id x variant_id (pre-filtrado al corte T en ontologia)",
+      "has_cut_t": true,
+      "unit_currency": "bps (puntos base de descuento)",
+      "allowed_roles": ["Finanzas", "Compras", "Marketing"],
+      "key_columns": ["promotion_id", "name", "channel", "destination_country", "variant_id", "start_at", "end_at", "discount_bps"],
+      "columns": {
+        "cut_t": "Corte bitemporal UTC",
+        "promotion_id": "ID promocion",
+        "name": "Nombre promocion",
+        "channel": "Canal",
+        "destination_country": "Pais destino",
+        "variant_id": "Variante",
+        "sku": "SKU",
+        "title": "Titulo",
+        "start_at": "Inicio promocion",
+        "end_at": "Fin promocion",
+        "discount_bps": "Descuento en puntos base (100 bps = 1%)",
+        "known_at": "Fecha conocimiento",
+        "source_path": "Ruta fuente",
+        "source_row": "Fila fuente"
+      }
+    },
+    "gold_reembolsos_shopify_cuts": {
+      "description": "Reembolsos bitemporales de Shopify deduplicados por (refund_id, line_item_id) al corte T.",
+      "grain": "refund_id x line_item_id (pre-filtrado al corte T en ontologia)",
+      "has_cut_t": true,
+      "unit_currency": "minor units (moneda origen) / USD cents",
+      "allowed_roles": ["Finanzas"],
+      "key_columns": ["refund_id", "order_id", "variant_id", "route_id", "restock_type", "currency", "amount_minor", "amount_usd_cents", "effective_at", "known_at"],
+      "columns": {
+        "cut_t": "Corte bitemporal UTC",
+        "refund_id": "ID global Shopify Refund",
+        "order_id": "ID pedido Shopify",
+        "line_item_id": "ID linea",
+        "variant_id": "Variante",
+        "route_id": "Ruta",
+        "market": "Mercado (US, MX)",
+        "quantity": "Cantidad reembolsada",
+        "restock_type": "NO_RESTOCK / RETURN / CANCEL",
+        "restock": "Booleano reincorporacion",
+        "currency": "Moneda origen (USD, MXN)",
+        "amount_minor": "Monto en unidades menores de moneda origen",
+        "amount_usd_cents": "Monto en centavos USD",
+        "restock_cogs_usd_cents": "COGS reincorporado en centavos USD",
+        "effective_at": "Fecha efectiva del reembolso",
+        "known_at": "Fecha de conocimiento",
+        "extracted_at": "Fecha de extraccion",
+        "source_path": "Ruta fuente",
+        "source_row": "Linea fuente"
+      }
+    },
+    "gold_buen_fin_mx_cohorts": {
+      "description": "Cohortes comparables de temporada Buen Fin en Mexico por ano a igual corte de madurez, con contribucion por ruta, gasto de medios y recargo logistico agregado separado.",
+      "grain": "cohort_year",
+      "has_cut_t": false,
+      "unit_currency": "USD cents / pedidos",
+      "allowed_roles": ["Finanzas"],
+      "key_columns": ["cohort_year", "shop_mx_paid_orders", "amz_mx_paid_orders", "total_merchandise_after_refunds_usd_cents", "market_media_usd_cents", "aggregate_carrier_surcharge_usd_cents", "consolidated_contribution_usd_cents"],
+      "columns": {
+        "cohort_year": "Ano de cohorte",
+        "win_start": "Inicio ventana",
+        "win_end": "Fin ventana",
+        "cutoff_at": "Corte de madurez",
+        "shop_mx_paid_orders": "Pedidos pagados SHOP-MX",
+        "shop_mx_merchandise_after_refunds_usd_cents": "Mercancia neta SHOP-MX (USD cents)",
+        "shop_mx_contribution_usd_cents": "Contribucion SHOP-MX antes de medios/recargo (USD cents)",
+        "amz_mx_paid_orders": "Pedidos pagados AMZ-MX-REMOTE",
+        "amz_mx_merchandise_after_refunds_usd_cents": "Mercancia neta AMZ-MX-REMOTE (USD cents)",
+        "amz_mx_contribution_usd_cents": "Contribucion AMZ-MX-REMOTE antes de medios/recargo (USD cents)",
+        "total_merchandise_after_refunds_usd_cents": "Mercancia neta total MX (USD cents)",
+        "market_media_usd_cents": "Gasto de medios mercado MX (USD cents)",
+        "aggregate_carrier_surcharge_usd_cents": "Recargo logistico agregado por ruta sin prorrateo (USD cents)",
+        "consolidated_contribution_usd_cents": "Contribucion consolidada final MX (USD cents)"
+      }
+    },
+    "gold_buen_fin_mx_topline": {
+      "description": "Topline de temporada Buen Fin en Mexico por ruta (pedidos pagados y mercancia neta antes de reembolsos en minor units MXN).",
+      "grain": "route_id",
+      "has_cut_t": false,
+      "unit_currency": "MXN minor / pedidos",
+      "allowed_roles": ["Finanzas"],
+      "key_columns": ["route_id", "paid_orders", "net_merchandise_before_refunds_minor"],
+      "columns": {
+        "route_id": "Ruta comercial",
+        "paid_orders": "Pedidos pagados",
+        "net_merchandise_before_refunds_minor": "Mercancia neta antes de reembolsos (MXN minor)"
+      }
+    },
+    "gold_caja_tesoreria_cuts": {
+      "description": "Tesoreria al corte T: saldo bancario conciliado, cuentas clearing, facturas de vencimiento proximo y estimaciones de liquidacion de marketplaces.",
+      "grain": "1 fila por corte T (pre-filtrado al corte T en ontologia)",
+      "has_cut_t": true,
+      "unit_currency": "USD cents / MXN minor",
+      "allowed_roles": ["Finanzas"],
+      "key_columns": ["checking_usd_cents", "late_cost_bill_id", "late_cost_due_date", "late_cost_amount_usd_cents", "next_amazon_mx_estimate_at", "next_amazon_mx_estimate_usd_cents", "amazon_mx_is_estimate"],
+      "columns": {
+        "cut_t": "Corte bitemporal UTC",
+        "checking_usd_cents": "Saldo conciliado en cuenta bancaria Checking (USD cents)",
+        "shopify_clearing_usd_cents": "Saldo clearing Shopify (USD cents)",
+        "amazon_us_clearing_usd_cents": "Saldo clearing Amazon US (USD cents)",
+        "amazon_mx_clearing_usd_cents": "Saldo clearing Amazon MX (USD cents)",
+        "late_cost_bill_id": "ID de factura de costo tardio visible al corte (NULL si no existe al corte)",
+        "late_cost_due_date": "Fecha de vencimiento de factura tardia",
+        "late_cost_amount_usd_cents": "Monto de factura tardia (USD cents)",
+        "late_cost_known_at": "Fecha de conocimiento de factura tardia",
+        "open_bills_count_due_by_25": "Conteo de facturas abiertas con vencimiento proximo",
+        "open_bills_due_by_25_usd_cents": "Monto total de facturas abiertas con vencimiento proximo (USD cents)",
+        "next_amazon_mx_estimate_at": "Fecha esperada de proxima liquidacion estimada amazon-mx",
+        "next_amazon_mx_estimate_mxn_minor": "Monto estimado en MXN minor",
+        "next_amazon_mx_estimate_usd_cents": "Monto estimado en USD cents",
+        "amazon_mx_estimate_basis": "Base de estimacion",
+        "amazon_mx_is_estimate": "Bandera booleana de estimacion (no deposito confirmado)"
+      }
+    },
+    "gold_conciliacion_po_facturas_cuts": {
+      "description": "Conciliacion de ordenes de compra, recepciones parciales, facturas de proveedor QuickBooks y pagos al corte T.",
+      "grain": "purchase_order_id x receipt_id x bill_id (pre-filtrado al corte T en ontologia)",
+      "has_cut_t": true,
+      "unit_currency": "USD cents / unidades",
+      "allowed_roles": ["Finanzas", "Compras"],
+      "key_columns": ["purchase_order_id", "receipt_id", "bill_id", "total_usd_cents", "balance_usd_cents", "payment_id", "paid_at"],
+      "columns": {
+        "cut_t": "Corte bitemporal UTC",
+        "purchase_order_id": "ID orden de compra",
+        "receipt_id": "Folio de recepcion parcial",
+        "pool_id": "Bodega destino",
+        "variant_id": "Variante",
+        "receipt_quantity": "Unidades recibidas",
+        "received_at": "Fecha recepcion",
+        "bill_id": "ID factura QuickBooks",
+        "vendor_id": "Proveedor",
+        "due_date": "Fecha vencimiento",
+        "total_usd_cents": "Monto total factura (USD cents)",
+        "balance_usd_cents": "Saldo pendiente al corte T (USD cents)",
+        "payment_id": "ID pago QuickBooks (NULL si impaga al corte)",
+        "paid_at": "Fecha de pago",
+        "bill_source_path": "Ruta fuente factura",
+        "payment_source_path": "Ruta fuente pago"
+      }
+    },
+    "gold_conciliacion_meta_nov": {
+      "description": "Conciliacion de la factura mensual de Meta Ads contra el gasto diario de cuentas publicitarias convertido al FX diario.",
+      "grain": "1 fila por periodo",
+      "has_cut_t": false,
+      "unit_currency": "USD cents / MXN minor",
+      "allowed_roles": ["Finanzas", "Marketing"],
+      "key_columns": ["invoice_reference", "bill_id", "meta_us_usd_cents", "meta_mx_usd_cents", "daily_spend_total_usd_cents", "bill_total_usd_cents", "reconciliation_diff_usd_cents"],
+      "columns": {
+        "period": "Periodo contable YYYY-MM",
+        "invoice_reference": "Referencia de factura de medios",
+        "bill_id": "ID de factura en QuickBooks",
+        "meta_us_usd_cents": "Gasto diario cuenta US (USD cents)",
+        "meta_mx_mxn_minor": "Gasto diario cuenta MX (MXN minor)",
+        "meta_mx_usd_cents": "Gasto diario cuenta MX convertido al FX diario (USD cents)",
+        "daily_spend_total_usd_cents": "Suma de gasto diario conciliado (USD cents)",
+        "bill_total_usd_cents": "Total de la factura mensual (USD cents)",
+        "reconciliation_diff_usd_cents": "Diferencia de conciliacion (0 = exacto)",
+        "bill_known_at": "Fecha conocimiento factura"
+      }
+    },
+    "gold_desempeno_pauta_cuts": {
+      "description": "Desempeno de pauta por plataforma y campana en periodo actual vs previo con pedidos/ventas Shopify atribuidos por UTM y cobertura de atribucion.",
+      "grain": "platform x campaign_id (pre-filtrado al corte T en ontologia)",
+      "has_cut_t": true,
+      "unit_currency": "USD cents / pedidos / ROAS",
+      "allowed_roles": ["Finanzas", "Marketing"],
+      "key_columns": ["platform", "market", "campaign_id", "campaign_name", "nov_spend_usd_cents", "nov_attributed_orders", "nov_attributed_subtotal_usd_cents", "nov_attributed_roas", "utm_coverage_pct"],
+      "columns": {
+        "cut_t": "Corte bitemporal UTC",
+        "platform": "Plataforma publicitaria",
+        "account_id": "Cuenta publicitaria",
+        "market": "Mercado (US, MX)",
+        "campaign_id": "ID campana",
+        "campaign_name": "Nombre campana",
+        "nov_spend_usd_cents": "Gasto periodo actual (USD cents)",
+        "nov_impressions": "Impresiones periodo actual",
+        "nov_clicks": "Clics periodo actual",
+        "ctr_pct": "CTR %",
+        "cpc_usd_cents": "CPC (USD cents)",
+        "nov_attributed_orders": "Pedidos Shopify atribuidos por UTM",
+        "nov_attributed_subtotal_usd_cents": "Subtotal Shopify atribuido (USD cents)",
+        "nov_attributed_roas": "ROAS atribuido",
+        "oct_spend_usd_cents": "Gasto mes previo (USD cents)",
+        "oct_attributed_orders": "Pedidos atribuidos mes previo",
+        "oct_attributed_subtotal_usd_cents": "Subtotal atribuido mes previo (USD cents)",
+        "oct_attributed_roas": "ROAS atribuido mes previo",
+        "total_shopify_paid_orders_nov": "Total pedidos pagados Shopify del periodo",
+        "utm_attributed_orders_nov": "Total pedidos Shopify con UTM del periodo",
+        "utm_coverage_pct": "% de cobertura UTM en Shopify"
+      }
+    },
+    "gold_eventos_devolucion_cuts": {
+      "description": "Eventos de flete de retorno contrastados contra politica de devoluciones y SLA al corte T.",
+      "grain": "invoice_line_id (pre-filtrado al corte T en ontologia)",
+      "has_cut_t": true,
+      "unit_currency": "USD cents / dias",
+      "allowed_roles": ["Finanzas"],
+      "key_columns": ["invoice_line_id", "order_id", "return_freight_usd_cents", "restock_type", "segment", "ticket_id", "transit_days", "policy_verdict"],
+      "columns": {
+        "cut_t": "Corte bitemporal UTC",
+        "invoice_line_id": "ID linea flete retorno",
+        "order_id": "ID pedido",
+        "route_id": "Ruta",
+        "refund_id": "ID reembolso asociado",
+        "variant_id": "Variante",
+        "refund_amount_minor": "Monto reembolso origen",
+        "refund_currency": "Moneda reembolso",
+        "refund_usd_cents": "Monto reembolso USD cents",
+        "return_freight_usd_cents": "Costo flete retorno (USD cents)",
+        "restock_type": "Tipo restock",
+        "restocked_units": "Unidades reincorporadas",
+        "segment": "Segmento cliente",
+        "ticket_id": "Ticket soporte",
+        "ticket_category": "Categoria ticket",
+        "ticket_subject": "Asunto ticket",
+        "transit_days": "Dias de transito reales",
+        "policy_verdict": "Veredicto contra politica vigente",
+        "freight_invoice_ref": "Referencia factura 3PL",
+        "known_at": "Fecha conocimiento",
+        "source_path": "Ruta fuente",
+        "source_row": "Fila fuente"
+      }
+    },
+    "gold_consulta_soporte_pedido_cuts": {
+      "description": "Lente operativa de solo lectura para Soporte: estado del pedido, dias de transito vs SLA, ticket y guia de politica (sin campos financieros ni COGS).",
+      "grain": "order_id (pre-filtrado al corte T en ontologia)",
+      "has_cut_t": true,
+      "unit_currency": "dias / estado operativo",
+      "allowed_roles": ["Finanzas", "Soporte"],
+      "key_columns": ["order_id", "route_id", "order_status", "transit_days", "sla_window", "within_standard_sla", "ticket_id", "policy_guidance"],
+      "columns": {
+        "cut_t": "Corte bitemporal UTC",
+        "order_id": "ID pedido",
+        "order_name": "Numero pedido",
+        "route_id": "Ruta",
+        "order_status": "Estado pedido",
+        "financial_status": "Estado pago",
+        "fulfillment_status": "Estado envio",
+        "ordered_at": "Fecha pedido",
+        "shipped_at": "Fecha envio",
+        "delivered_at": "Fecha entrega",
+        "transit_days": "Dias en transito",
+        "sla_window": "Ventana SLA contractual",
+        "within_standard_sla": "Cumple SLA estandar (bool)",
+        "customer_segment": "Segmento cliente",
+        "refund_id": "ID reembolso si visible al corte",
+        "variant_id": "Variante",
+        "restock_type": "Tipo restock",
+        "ticket_id": "ID ticket soporte",
+        "ticket_category": "Categoria ticket",
+        "ticket_subject": "Asunto ticket",
+        "policy_guidance": "Guia de politica aplicable"
+      }
+    },
+    "gold_stock_envejecido_cuts": {
+      "description": "Inventario envejecido o de baja rotacion por variante sumando bodegas activas, valorado a costo estandar, con fecha de ultimo despacho y estado de ritmo.",
+      "grain": "variant_id (pre-filtrado al corte T en ontologia)",
+      "has_cut_t": true,
+      "unit_currency": "unidades / USD cents",
+      "allowed_roles": ["Finanzas", "Compras"],
+      "key_columns": ["variant_id", "title", "available_3pl_us", "available_fba_us", "available_total", "cost_usd_cents", "observed_unit_price_usd_cents", "inventory_cost_total_usd_cents", "last_shipment_date", "coverage_status"],
+      "columns": {
+        "cut_t": "Corte bitemporal UTC",
+        "variant_id": "ID variante",
+        "sku": "SKU",
+        "title": "Titulo",
+        "cost_usd_cents": "Costo unitario estandar (USD cents)",
+        "observed_unit_price_usd_cents": "Precio unitario de referencia observado en ventas historicas al corte (USD cents)",
+        "available_3pl_us": "Unidades vendibles en 3PL-US",
+        "available_fba_us": "Unidades vendibles en FBA-US",
+        "available_total": "Total vendible (3PL-US + FBA-US)",
+        "inventory_cost_3pl_usd_cents": "Valor costo 3PL-US (USD cents)",
+        "inventory_cost_fba_usd_cents": "Valor costo FBA-US (USD cents)",
+        "inventory_cost_total_usd_cents": "Valor costo total (USD cents)",
+        "last_shipment_date": "Fecha ultimo despacho",
+        "days_since_last_shipment": "Dias desde ultimo despacho",
+        "shipments_7d_total": "Despachos 7d",
+        "coverage_status": "'ok' o 'sin ritmo observable'"
+      }
+    },
+    "gold_auditoria_3pl_resumen": {
+      "description": "Resumen de auditoria contractual 3PL-US contra el tarifario vigente: sobrecobros por sobrepeso mal calibrado y cargos sobre pedidos cancelados.",
+      "grain": "1 fila resumen",
+      "has_cut_t": false,
+      "unit_currency": "lineas / gramos / USD cents",
+      "allowed_roles": ["Finanzas"],
+      "key_columns": ["oversize_miscalibrated_lines", "oversize_overcharge_usd_cents", "max_actual_weight_g", "cancelled_pick_fee_lines", "cancelled_overcharge_usd_cents", "total_disputable_lines", "total_disputable_usd_cents"],
+      "columns": {
+        "window_start": "Inicio ventana auditoria",
+        "window_end": "Fin ventana auditoria",
+        "route_id": "Ruta auditada",
+        "affected_product": "Producto afectado",
+        "oversize_miscalibrated_lines": "Conteo de lineas con sobrecobro por sobrepeso",
+        "oversize_overcharge_usd_cents": "Monto disputable por sobrepeso (USD cents)",
+        "max_actual_weight_g": "Peso maximo real observado en gramos",
+        "cancelled_pick_fee_lines": "Conteo de lineas cobradas en pedidos cancelados",
+        "cancelled_overcharge_usd_cents": "Monto disputable en pedidos cancelados (USD cents)",
+        "total_disputable_lines": "Total de lineas disputables",
+        "total_disputable_usd_cents": "Monto total disputable (USD cents)"
+      }
+    },
+    "gold_auditoria_3pl_lineas": {
+      "description": "Detalle linea por linea de cargos disputables en facturas 3PL-US contra el tarifario contractual.",
+      "grain": "invoice_line_id",
+      "has_cut_t": false,
+      "unit_currency": "USD cents / gramos",
+      "allowed_roles": ["Finanzas"],
+      "key_columns": ["invoice_line_id", "order_id", "fee_type", "actual_weight_g", "billed_usd_cents", "contractual_usd_cents", "overcharge_usd_cents", "dispute_reason"],
+      "columns": {
+        "invoice_line_id": "ID linea factura 3PL",
+        "order_id": "ID pedido",
+        "shipment_id": "ID envio",
+        "route_id": "Ruta",
+        "fee_type": "Tipo de cargo",
+        "order_status": "Estado del pedido",
+        "actual_weight_g": "Peso real en gramos",
+        "contains_p02": "Bandera booleana de producto afectado",
+        "billed_usd_cents": "Cobrado (USD cents)",
+        "contractual_usd_cents": "Tarifa contractual (USD cents)",
+        "overcharge_usd_cents": "Sobrecobro disputable (USD cents)",
+        "dispute_reason": "Motivo disputa",
+        "dispute_status": "Estado disputa",
+        "effective_at": "Fecha efectiva",
+        "known_at": "Fecha conocimiento",
+        "source_path": "Ruta fuente",
+        "source_row": "Fila fuente"
+      }
+    },
+    "gold_embudo_cro_movil": {
+      "description": "Embudo CRO en tienda online comparando producto principal vs pares por dispositivo (movil y escritorio).",
+      "grain": "group_device",
+      "has_cut_t": false,
+      "unit_currency": "sesiones / %",
+      "allowed_roles": ["Finanzas", "Marketing"],
+      "key_columns": ["group_device", "pdp_views", "add_to_cart", "begin_checkout", "purchases", "pdp_to_atc_pct", "session_to_purchase_pct"],
+      "columns": {
+        "group_device": "Grupo x dispositivo",
+        "product_group": "Grupo de producto",
+        "device": "Dispositivo (mobile o desktop)",
+        "pdp_views": "Vistas de ficha PDP",
+        "add_to_cart": "Agregados al carrito",
+        "begin_checkout": "Inicios de checkout",
+        "purchases": "Compras completadas",
+        "pdp_to_atc_pct": "Tasa PDP -> Carrito (%)",
+        "atc_to_checkout_pct": "Tasa Carrito -> Checkout (%)",
+        "checkout_to_purchase_pct": "Tasa Checkout -> Compra (%)",
+        "session_to_purchase_pct": "Tasa Sesion -> Compra (%)"
+      }
+    },
+    "gold_afinidad_poscompra_v001": {
+      "description": "Ranking de variantes de otros productos co-compradas en pedidos pagados de Shopify como candidatos de oferta poscompra.",
+      "grain": "variant_id",
+      "has_cut_t": false,
+      "unit_currency": "pedidos compartidos",
+      "allowed_roles": ["Finanzas", "Marketing"],
+      "key_columns": ["variant_id", "product_id", "title", "shared_shopify_orders"],
+      "columns": {
+        "variant_id": "ID variante complemento",
+        "product_id": "ID producto complemento",
+        "title": "Titulo complemento",
+        "shared_shopify_orders": "Pedidos Shopify compartidos"
+      }
+    },
+    "gold_resumen_ejecutivo_cuts": {
+      "description": "Foto ejecutiva MTD por ruta y mercado (pedidos pagados, ventas mercancia USD cents, dia previo y promedio diario 7d).",
+      "grain": "route_id (pre-filtrado al corte T en ontologia)",
+      "has_cut_t": true,
+      "unit_currency": "USD cents / pedidos",
+      "allowed_roles": ["Finanzas"],
+      "key_columns": ["route_id", "market", "mtd_paid_orders", "mtd_merchandise_usd_cents", "yesterday_paid_orders", "yesterday_merchandise_usd_cents", "avg_daily_7d_merchandise_usd_cents"],
+      "columns": {
+        "cut_t": "Corte bitemporal UTC",
+        "route_id": "Ruta comercial",
+        "market": "Mercado (US, MX)",
+        "mtd_paid_orders": "Pedidos pagados MTD",
+        "mtd_merchandise_usd_cents": "Ventas mercancia MTD (USD cents)",
+        "yesterday_paid_orders": "Pedidos pagados dia previo",
+        "yesterday_merchandise_usd_cents": "Ventas mercancia dia previo (USD cents)",
+        "avg_daily_7d_merchandise_usd_cents": "Promedio diario ultimos 7d (USD cents)"
+      }
+    },
+    "gold_top_variantes_mtd_cuts": {
+      "description": "Ranking de todas las variantes del catalogo por unidades vendidas MTD (Shopify + Amazon), ingresos Shopify USD cents, stock por bodega y cobertura.",
+      "grain": "variant_id (pre-filtrado al corte T en ontologia)",
+      "has_cut_t": true,
+      "unit_currency": "unidades / USD cents / dias",
+      "allowed_roles": ["Finanzas", "Compras", "Marketing"],
+      "key_columns": ["variant_id", "sku", "title", "shopify_units", "amazon_units", "total_units", "available_fba_us", "coverage_days_fba_us"],
+      "columns": {
+        "cut_t": "Corte bitemporal UTC",
+        "variant_id": "ID variante",
+        "sku": "SKU",
+        "title": "Titulo",
+        "shopify_units": "Unidades vendidas Shopify MTD",
+        "amazon_units": "Unidades vendidas Amazon MTD",
+        "total_units": "Unidades totales MTD",
+        "shopify_rev_usd_cents": "Ingresos Shopify MTD (USD cents)",
+        "available_fba_us": "Stock vendible FBA-US al corte",
+        "available_3pl_us": "Stock vendible 3PL-US al corte",
+        "coverage_days_fba_us": "Dias de cobertura FBA-US al corte"
+      }
+    },
+    "operations_targets": {
+      "description": "Metas mensuales aprobadas por periodo, pais destino y metrica.",
+      "grain": "target_id",
+      "has_cut_t": false,
+      "unit_currency": "USD / unidades / %",
+      "allowed_roles": ["Finanzas"],
+      "key_columns": ["target_id", "period", "destination_country", "metric", "owner_role", "amount", "unit"],
+      "columns": {
+        "target_id": "ID meta",
+        "period": "Periodo YYYY-MM",
+        "destination_country": "Pais destino",
+        "metric": "Metrica objetivo",
+        "owner_role": "Rol responsable",
+        "amount": "Valor meta",
+        "unit": "Unidad",
+        "approved_at": "Fecha aprobacion"
+      }
+    }
+  },
+  "graph_schema": {
+    "node_labels": [
+      {"label": "Producto", "group": "Catalogo", "color": "#38bdf8", "description": "Producto del catalogo de la marca.", "allowed_roles": ["Finanzas", "Compras", "Marketing"]},
+      {"label": "Variante", "group": "Catalogo", "color": "#0ea5e9", "description": "SKU o variante vendible perteneciente a un Producto.", "allowed_roles": ["Finanzas", "Compras", "Marketing"]},
+      {"label": "Publicacion", "group": "Catalogo", "color": "#60a5fa", "description": "Publicacion de una variante en un canal/ruta (ASIN/FNSKU).", "allowed_roles": ["Finanzas", "Compras", "Marketing"]},
+      {"label": "Ruta", "group": "Operaciones", "color": "#818cf8", "description": "Ruta comercial de venta y despacho.", "allowed_roles": ["Finanzas", "Compras", "Marketing", "Soporte"]},
+      {"label": "GrupoStock", "group": "Inventario", "color": "#6366f1", "description": "Bodega o grupo fisico compartido de inventario.", "allowed_roles": ["Finanzas", "Compras"]},
+      {"label": "ObservacionStock", "group": "Inventario", "color": "#2dd4bf", "description": "Snapshot de stock fisico, reservado, vendible y cobertura al corte.", "allowed_roles": ["Finanzas", "Compras"]},
+      {"label": "Promocion", "group": "Comercial", "color": "#f472b6", "description": "Campana promocional aprobada al corte T.", "allowed_roles": ["Finanzas", "Compras", "Marketing"]},
+      {"label": "OrdenCompra", "group": "Compras", "color": "#fb923c", "description": "Orden de compra a proveedor para reponer inventario.", "allowed_roles": ["Finanzas", "Compras"]},
+      {"label": "RevisionETA", "group": "Compras", "color": "#f59e0b", "description": "Revision vigente de llegada prevista (ETA) al corte T.", "allowed_roles": ["Finanzas", "Compras"]},
+      {"label": "Recepcion", "group": "Compras", "color": "#facc15", "description": "Recepcion fisica parcial o total de una orden de compra.", "allowed_roles": ["Finanzas", "Compras"]},
+      {"label": "Pedido", "group": "Ventas", "color": "#a78bfa", "description": "Pedido de cliente en canal directo o marketplace.", "allowed_roles": ["Finanzas", "Soporte"]},
+      {"label": "Reembolso", "group": "Finanzas", "color": "#fb7185", "description": "Reembolso bitemporal de pedido con fechaEfectiva y fechaConocimiento.", "allowed_roles": ["Finanzas"]},
+      {"label": "RecargoRuta", "group": "Finanzas", "color": "#ef4444", "description": "Recargo logistico agregado por ruta (nunca prorrateado por pedido).", "allowed_roles": ["Finanzas"]},
+      {"label": "FacturaProveedor", "group": "Finanzas", "color": "#f97316", "description": "Factura de proveedor registrada en contabilidad.", "allowed_roles": ["Finanzas", "Compras"]},
+      {"label": "PagoFactura", "group": "Finanzas", "color": "#22c55e", "description": "Pago emitido en contabilidad que liquida una factura.", "allowed_roles": ["Finanzas"]},
+      {"label": "CuentaContable", "group": "Finanzas", "color": "#10b981", "description": "Cuenta contable bancaria o de clearing conciliada.", "allowed_roles": ["Finanzas"]},
+      {"label": "EstimacionLiquidacion", "group": "Finanzas", "color": "#34d399", "description": "Prevision de liquidacion futura (esEstimacion=true, disjunta de DepositoBancario).", "allowed_roles": ["Finanzas"]},
+      {"label": "CargoFleteRetorno", "group": "Logistica", "color": "#e879f9", "description": "Cargo de flete de retorno evaluado contra politica operativa.", "allowed_roles": ["Finanzas"]},
+      {"label": "Tarifario3PL", "group": "Logistica", "color": "#c084fc", "description": "Tarifario contractual vigente de proveedor logistico.", "allowed_roles": ["Finanzas"]},
+      {"label": "DisputaCargo3PL", "group": "Logistica", "color": "#f43f5e", "description": "Disputa auditable de sobrecobro 3PL respaldada en Tarifario3PL.", "allowed_roles": ["Finanzas"]},
+      {"label": "PoliticaOperativa", "group": "Gobierno", "color": "#94a3b8", "description": "Politica operativa vigente (devoluciones y SLA de envio).", "allowed_roles": ["Finanzas", "Compras", "Marketing", "Soporte"]},
+      {"label": "PoliticaComercial", "group": "Gobierno", "color": "#cbd5e1", "description": "Politica comercial vigente de promociones y margenes minimos.", "allowed_roles": ["Finanzas", "Compras"]},
+      {"label": "HipotesisExperimento", "group": "CRO", "color": "#ec4899", "description": "Hipotesis de experimento CRO/poscompra que exige aprobacion humana.", "allowed_roles": ["Finanzas", "Marketing"]},
+      {"label": "Evidencia", "group": "PROV-O", "color": "#4ade80", "description": "Artefacto de evidencia auditable (PDF, CSV, Markdown) con rutaFuente y localizador.", "allowed_roles": ["Finanzas", "Compras", "Marketing", "Soporte"]},
+      {"label": "CorreoOperativo", "group": "PROV-O", "color": "#a3e635", "description": "Correo operativo auditable con notas y condiciones de proveedor/3PL.", "allowed_roles": ["Finanzas", "Compras"]},
+      {"label": "TicketSoporte", "group": "Soporte", "color": "#22d3ee", "description": "Ticket de soporte al cliente asociado a un pedido.", "allowed_roles": ["Finanzas", "Soporte"]}
+    ],
+    "edge_types": [
+      {"edge_type": "USA_GRUPO_STOCK", "predicate": "usaGrupoStock", "from": "Ruta", "to": "GrupoStock", "description": "Ruta consume inventario del grupo fisico compartido."},
+      {"edge_type": "PERTENECE_A_PRODUCTO", "predicate": "perteneceAProducto", "from": "Variante", "to": "Producto", "description": "Variante pertenece a un Producto."},
+      {"edge_type": "PUBLICA_VARIANTE", "predicate": "publicaVariante", "from": "Publicacion", "to": "Variante", "description": "Publicacion lista una Variante."},
+      {"edge_type": "OPERA_EN_RUTA", "predicate": "operaEnRuta", "from": "Publicacion", "to": "Ruta", "description": "Publicacion opera en una Ruta."},
+      {"edge_type": "OBSERVA_VARIANTE", "predicate": "observaVariante", "from": "ObservacionStock", "to": "Variante", "description": "Observacion mide una Variante."},
+      {"edge_type": "OBSERVA_GRUPO_STOCK", "predicate": "observaGrupoStock", "from": "ObservacionStock", "to": "GrupoStock", "description": "Observacion mide un GrupoStock."},
+      {"edge_type": "EXPONE_VARIANTE", "predicate": "exponeVariante", "from": "Promocion", "to": "Variante", "description": "Promocion expone una Variante."},
+      {"edge_type": "REPONE_VARIANTE", "predicate": "reponeVariante", "from": "OrdenCompra", "to": "Variante", "description": "OrdenCompra repone una Variante."},
+      {"edge_type": "DESTINO_GRUPO_STOCK", "predicate": "destinoGrupoStock", "from": "OrdenCompra", "to": "GrupoStock", "description": "OrdenCompra llega a un GrupoStock."},
+      {"edge_type": "REVISION_ACTUAL", "predicate": "revisionActual", "from": "OrdenCompra", "to": "RevisionETA", "description": "Revision ETA vigente de la OrdenCompra al corte T."},
+      {"edge_type": "TIENE_RECEPCION", "predicate": "tieneRecepcion", "from": "OrdenCompra", "to": "Recepcion", "description": "OrdenCompra tiene recepciones parciales o totales."},
+      {"edge_type": "FACTURADA_POR", "predicate": "facturadaPor", "from": "Recepcion", "to": "FacturaProveedor", "description": "Recepcion es facturada por una FacturaProveedor."},
+      {"edge_type": "LIQUIDA_FACTURA", "predicate": "liquidaFactura", "from": "PagoFactura", "to": "FacturaProveedor", "description": "PagoFactura liquida una FacturaProveedor."},
+      {"edge_type": "USA_RUTA", "predicate": "usaRuta", "from": "Pedido", "to": "Ruta", "description": "Pedido se opera en una Ruta."},
+      {"edge_type": "TIENE_REEMBOLSO", "predicate": "tieneReembolso", "from": "Pedido", "to": "Reembolso", "description": "Pedido tiene un Reembolso bitemporal."},
+      {"edge_type": "PREVE_ABONO_PARA", "predicate": "preveAbonoPara", "from": "EstimacionLiquidacion", "to": "CuentaContable", "description": "Estimacion preve abono en una CuentaContable."},
+      {"edge_type": "APLICA_A_RUTA", "predicate": "aplicaARuta", "from": "RecargoRuta", "to": "Ruta", "description": "Recargo agregado aplica a una Ruta completa."},
+      {"edge_type": "DOCUMENTA_CARGO", "predicate": "documentaCargo", "from": "FacturaProveedor", "to": "RecargoRuta", "description": "FacturaProveedor documenta un RecargoRuta."},
+      {"edge_type": "EVALUADO_CONTRA", "predicate": "evaluadoContra", "from": "CargoFleteRetorno", "to": "PoliticaOperativa", "description": "Cargo de flete de retorno evaluado contra PoliticaOperativa."},
+      {"edge_type": "RESPALDADA_EN_TARIFARIO", "predicate": "respaldadaEnTarifario", "from": "DisputaCargo3PL", "to": "Tarifario3PL", "description": "Disputa 3PL respaldada en Tarifario3PL."},
+      {"edge_type": "PROPONE_COMPLEMENTO", "predicate": "proponeComplemento", "from": "HipotesisExperimento", "to": "Variante", "description": "Hipotesis CRO/poscompra propone Variante complemento."},
+      {"edge_type": "WAS_DERIVED_FROM", "predicate": "prov:wasDerivedFrom", "from": "RevisionETA", "to": "Evidencia", "description": "Linaje obligatorio PROV-O hacia documento/fila fuente."}
+    ]
+  }
+}

@@ -1,0 +1,1261 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ecommerce Ontology · Dashboard Gráfico Comparativo: Costos, Tokens y Eficiencia (Claude 5.5)</title>
+  <style>
+    :root {
+      --bg: #060a14;
+      --bg2: #0b1224;
+      --card: rgba(15, 24, 46, 0.92);
+      --card-solid: #0f182e;
+      --border: #203154;
+      --border-bright: #334e82;
+      --text: #edf3ff;
+      --muted: #8fa5cb;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --bad: #f43f5e;
+      --violet: #a855f7;
+      --cyan: #22d3ee;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif; }
+    body {
+      background:
+        radial-gradient(900px 500px at 10% -5%, rgba(34,211,238,0.12), transparent 60%),
+        radial-gradient(800px 500px at 90% 0%, rgba(244,63,94,0.10), transparent 60%),
+        radial-gradient(700px 500px at 50% 100%, rgba(34,197,94,0.07), transparent 60%),
+        var(--bg);
+      min-height: 100vh;
+    }
+    .topbar {
+      position: sticky; top: 0; z-index: 60;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;
+      padding: 12px 24px;
+      background: rgba(6, 10, 20, 0.90);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 0.95rem; letter-spacing: -0.01em; }
+    .brand-dot { width: 10px; height: 10px; border-radius: 999px; background: linear-gradient(135deg, var(--cyan), var(--ok)); box-shadow: 0 0 12px var(--cyan); }
+    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .pill-group { display: inline-flex; background: rgba(15, 24, 46, 0.9); border: 1px solid var(--border); border-radius: 999px; padding: 3px; gap: 3px; }
+    .pill {
+      border: 0; background: transparent; color: var(--muted); cursor: pointer;
+      padding: 6px 12px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; transition: all 0.15s ease;
+    }
+    .pill:hover { color: var(--text); }
+    .pill.active { background: linear-gradient(135deg, rgba(56,189,248,0.25), rgba(34,197,94,0.22)); color: #fff; box-shadow: 0 0 0 1px rgba(56,189,248,0.45) inset; }
+    .toggle-btn {
+      border: 1px solid var(--border); background: rgba(15,24,46,0.9); color: var(--text); cursor: pointer;
+      padding: 6px 11px; border-radius: 999px; font-size: 0.76rem; font-weight: 700; display: inline-flex; align-items: center; gap: 6px;
+      transition: all 0.15s ease;
+    }
+    .toggle-btn.off { opacity: 0.42; border-style: dashed; }
+    .swatch { width: 9px; height: 9px; border-radius: 999px; display: inline-block; }
+
+    .container { max-width: 1380px; margin: 0 auto; padding: 22px 22px 64px; }
+
+    .hero {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px;
+      background: linear-gradient(135deg, rgba(16, 27, 52, 0.94), rgba(11, 19, 38, 0.92));
+      border: 1px solid var(--border); border-radius: 18px; padding: 22px 24px; margin-bottom: 18px;
+    }
+    .eyebrow {
+      display: inline-flex; align-items: center; gap: 8px;
+      font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em;
+      color: var(--cyan); background: rgba(34,211,238,0.10); border: 1px solid rgba(34,211,238,0.30);
+      padding: 4px 10px; border-radius: 999px; margin-bottom: 10px;
+    }
+    h1 { margin: 0; font-size: clamp(1.35rem, 2.5vw, 1.95rem); letter-spacing: -0.02em; }
+    .hero-sub { margin: 6px 0 0; color: var(--muted); font-size: 0.88rem; max-width: 820px; }
+    .hero-stats { display: flex; flex-wrap: wrap; gap: 10px; }
+    .mini-stat { background: rgba(6,10,20,0.55); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; min-width: 130px; }
+    .mini-stat .k { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); font-weight: 700; }
+    .mini-stat .v { font-size: 1.15rem; font-weight: 800; margin-top: 2px; }
+
+    .hyp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px; margin-bottom: 18px; }
+    .hyp-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 15px; padding: 16px 18px;
+      position: relative; overflow: hidden;
+    }
+    .hyp-card.highlight { border-color: rgba(34,197,94,0.55); box-shadow: 0 0 0 1px rgba(34,197,94,0.18) inset; }
+    .hyp-card.pending { border-color: rgba(245,158,11,0.40); border-style: dashed; }
+    .hyp-title { font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 800; margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .hyp-big { font-size: 1.55rem; font-weight: 900; letter-spacing: -0.02em; line-height: 1.15; }
+    .hyp-sub { font-size: 0.81rem; color: var(--muted); margin-top: 6px; line-height: 1.4; }
+    .badge { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; font-size: 0.7rem; font-weight: 800; }
+    .badge.ok { background: rgba(34,197,94,0.16); color: #86efac; border: 1px solid rgba(34,197,94,0.4); }
+    .badge.warn { background: rgba(245,158,11,0.16); color: #fcd34d; border: 1px solid rgba(245,158,11,0.4); }
+    .badge.info { background: rgba(56,189,248,0.16); color: #7dd3fc; border: 1px solid rgba(56,189,248,0.4); }
+    .badge.bad { background: rgba(244,63,94,0.16); color: #fda4af; border: 1px solid rgba(244,63,94,0.4); }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px; }
+    .grid-1 { display: grid; grid-template-columns: 1fr; gap: 16px; margin-bottom: 16px; }
+    @media (max-width: 1020px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    .chart-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 18px 20px;
+      display: flex; flex-direction: column;
+    }
+    .chart-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 12px; }
+    .chart-head h2 { margin: 0; font-size: 1.02rem; font-weight: 800; letter-spacing: -0.01em; }
+    .chart-head .desc { margin: 3px 0 0; font-size: 0.79rem; color: var(--muted); }
+    .chart-legend { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; font-size: 0.75rem; color: var(--muted); }
+    .leg-item { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; }
+    .chart-body { width: 100%; position: relative; }
+    svg.viz { width: 100%; height: auto; display: block; overflow: visible; }
+    .axis-label { fill: #8fa5cb; font-size: 11px; font-weight: 600; }
+    .grid-line { stroke: rgba(143,165,203,0.14); stroke-dasharray: 3 3; }
+    .val-label { fill: #edf3ff; font-size: 11px; font-weight: 800; }
+    .sub-label { fill: #8fa5cb; font-size: 10px; font-weight: 600; }
+    .hoverable { cursor: pointer; transition: opacity 0.14s ease, filter 0.14s ease; }
+    .hoverable:hover { filter: brightness(1.18); }
+
+    .heatmap-wrap { overflow-x: auto; }
+    table.hm { width: 100%; border-collapse: separate; border-spacing: 5px; font-size: 0.78rem; }
+    table.hm th { color: var(--muted); font-size: 0.71rem; text-transform: uppercase; letter-spacing: 0.04em; padding: 6px 8px; text-align: center; font-weight: 800; }
+    table.hm th.left { text-align: left; }
+    table.hm td.case-col { font-family: ui-monospace, Consolas, monospace; font-size: 0.76rem; color: #cbd5e1; white-space: nowrap; padding: 6px 8px; background: rgba(6,10,20,0.45); border-radius: 8px; border: 1px solid rgba(32,49,84,0.65); }
+    table.hm td.cell {
+      text-align: center; padding: 8px 6px; border-radius: 9px; font-weight: 800; cursor: pointer;
+      border: 1px solid rgba(255,255,255,0.08); transition: transform 0.12s ease, box-shadow 0.12s ease; min-width: 92px;
+    }
+    table.hm td.cell:hover { transform: translateY(-1px); box-shadow: 0 0 0 1.5px rgba(255,255,255,0.45); }
+    table.hm td.cell .sub { display: block; font-size: 0.67rem; font-weight: 600; opacity: 0.85; margin-top: 2px; }
+    table.hm td.empty { text-align: center; color: #475569; background: rgba(15,24,46,0.35); border-radius: 9px; font-size: 0.72rem; }
+
+    .footer-card {
+      background: rgba(11, 18, 36, 0.85); border: 1px solid var(--border); border-radius: 14px; padding: 16px 20px;
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; font-size: 0.79rem; color: var(--muted);
+    }
+    .footer-card h3 { margin: 0 0 8px; font-size: 0.84rem; color: var(--text); }
+    .footer-card code { font-family: ui-monospace, Consolas, monospace; font-size: 0.75rem; background: rgba(56,189,248,0.10); color: #bae6fd; padding: 1px 5px; border-radius: 4px; }
+    .footer-card a { color: var(--cyan); text-decoration: none; font-weight: 600; }
+    .footer-card a:hover { text-decoration: underline; }
+    .price-row { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px dashed rgba(32,49,84,0.7); }
+
+    .audit-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 12px; }
+    .audit-item { background: rgba(6,10,20,0.55); border: 1px solid var(--border); border-radius: 12px; padding: 13px 15px; }
+    .audit-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; font-weight: 800; font-size: 0.84rem; }
+    .audit-body { font-size: 0.78rem; color: var(--muted); line-height: 1.48; }
+    .audit-body strong { color: var(--text); }
+    .audit-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .badge.violet { background: rgba(168,85,247,0.16); color: #d8b4fe; border: 1px solid rgba(168,85,247,0.45); }
+
+    #tooltip {
+      position: fixed; z-index: 999; pointer-events: none; opacity: 0; transition: opacity 0.1s ease;
+      background: rgba(6, 10, 20, 0.96); border: 1px solid var(--border-bright); border-radius: 12px;
+      padding: 10px 13px; max-width: 340px; font-size: 0.78rem; color: var(--text);
+      box-shadow: 0 12px 30px rgba(0,0,0,0.55);
+    }
+    #tooltip .tt-title { font-weight: 800; font-size: 0.83rem; margin-bottom: 5px; color: #fff; }
+    #tooltip .tt-row { display: flex; justify-content: space-between; gap: 16px; padding: 2px 0; color: var(--muted); }
+    #tooltip .tt-row strong { color: var(--text); }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <span>Ecommerce Ontology · Benchmark Visual: Ontología vs. Sin Ontología (Claude 5.5)</span>
+    </div>
+    <div class="controls">
+      <div class="pill-group" id="suite-tabs"></div>
+      <div id="model-toggles" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
+      <div id="mode-toggles" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div>
+        <div class="eyebrow">Arquitectura v3 · 1 Grafo Apache AGE por Tenant (SCD Tipo 2) · Cero Spoilers · Langfuse v4</div>
+        <h1>Comparativa Gráfica de Costos, Tokens y Eficiencia</h1>
+        <p class="hero-sub" id="hero-subtitle">
+          Evaluación empírica de <strong>Claude Haiku 5.5</strong>, <strong>Sonnet 5.5</strong> y <strong>Opus 5.5</strong> con ontología vs. baselines SQL (Gold / Silver), midiendo precisión estricta, aislamiento bitemporal, tokens con Prompt Caching y costo real en USD.
+        </p>
+      </div>
+      <div class="hero-stats" id="hero-stats"></div>
+    </section>
+
+    <section class="hyp-grid" id="hypothesis-cards"></section>
+
+    <section class="grid-1">
+      <article class="chart-card">
+        <div class="chart-head">
+          <div>
+            <h2>0. Curva por Capa Arquitectónica (% Precisión): Sin Capa Semántica → Capa Semántica (Gold) → Ontología v3</h2>
+            <p class="desc">Muestra cómo evoluciona cada modelo (<strong>Haiku 5.5</strong>, <strong>Sonnet 5.5</strong>, <strong>Opus 5.5</strong>) al subir de capa con <strong>prompt 100% simétrico</strong> (cero horas hardcodeadas, sin <code>operations_documents</code> en SQL). Alterna entre <em>Evaluación híbrida (Juez Sonnet 5.5 ligero + guardrails)</em> y <em>Solo código determinista</em>.</p>
+          </div>
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+            <div class="pill-group" id="layer-score-toggle">
+              <button class="pill active" data-lmode="strict">Híbrido (Juez Sonnet 5.5)</button>
+              <button class="pill" data-lmode="audited">Solo código determinista</button>
+            </div>
+            <div class="chart-legend" id="layer-legend"></div>
+          </div>
+        </div>
+        <div class="chart-body" id="chart-layer-lines"></div>
+      </article>
+    </section>
+
+    <section class="grid-1">
+      <article class="chart-card">
+        <div class="chart-head">
+          <div>
+            <h2>1. Frontera de Eficiencia (Pareto): Costo por Consulta vs. Precisión (% PASS)</h2>
+            <p class="desc">Eje X en escala logarítmica (izquierda = más barato). Las flechas conectan <em>Sin Ontología (Gold SQL) → Con Ontología</em> dentro del mismo modelo. Zona óptima: esquina superior izquierda.</p>
+          </div>
+          <div class="chart-legend" id="pareto-legend"></div>
+        </div>
+        <div class="chart-body" id="chart-pareto"></div>
+      </article>
+    </section>
+
+    <section class="grid-2">
+      <article class="chart-card">
+        <div class="chart-head">
+          <div>
+            <h2>2. Precisión (% PASS) y Aislamiento Bitemporal (% Sin Fuga)</h2>
+            <p class="desc">Barra sólida = % preguntas PASS estrictas · Diamante blanco = % checks individuales aprobados.</p>
+          </div>
+        </div>
+        <div class="chart-body" id="chart-accuracy"></div>
+      </article>
+
+      <article class="chart-card">
+        <div class="chart-head">
+          <div>
+            <h2>3. Costo Total por Configuración (USD) y Multiplicador vs. Haiku Ontología</h2>
+            <p class="desc">Escala seleccionable para comparar Haiku ($0.02–$0.07) frente a Sonnet y Opus en la misma gráfica.</p>
+          </div>
+          <div class="pill-group" id="cost-scale-toggle">
+            <button class="pill active" data-scale="linear">Lineal</button>
+            <button class="pill" data-scale="log">Log</button>
+          </div>
+        </div>
+        <div class="chart-body" id="chart-cost"></div>
+      </article>
+    </section>
+
+    <section class="grid-2">
+      <article class="chart-card">
+        <div class="chart-head">
+          <div>
+            <h2>4. Costo por Respuesta Correcta (USD / PASS)</h2>
+            <p class="desc">Economía unitaria real: penaliza configuraciones caras o con baja precisión.</p>
+          </div>
+        </div>
+        <div class="chart-body" id="chart-cost-per-pass"></div>
+      </article>
+
+      <article class="chart-card">
+        <div class="chart-head">
+          <div>
+            <h2>5. Impacto del Prompt Caching (5m): Costo Real vs. Sin Caché</h2>
+            <p class="desc">Barra contorneada = costo sin caché · Barra sólida = costo real facturado (ahorro en %).</p>
+          </div>
+        </div>
+        <div class="chart-body" id="chart-cache-savings"></div>
+      </article>
+    </section>
+
+    <section class="grid-2">
+      <article class="chart-card">
+        <div class="chart-head">
+          <div>
+            <h2>6. Anatomía de Tokens Consumidos por Configuración</h2>
+            <p class="desc">Desglose apilado: Input sin caché · Cache Write · Cache Read (90–95% dto.) · Output.</p>
+          </div>
+          <div class="chart-legend">
+            <span class="leg-item"><span class="swatch" style="background:#38bdf8"></span>Input nuevo</span>
+            <span class="leg-item"><span class="swatch" style="background:#f59e0b"></span>Cache Write</span>
+            <span class="leg-item"><span class="swatch" style="background:#22c55e"></span>Cache Read</span>
+            <span class="leg-item"><span class="swatch" style="background:#f43f5e"></span>Output</span>
+          </div>
+        </div>
+        <div class="chart-body" id="chart-tokens"></div>
+      </article>
+
+      <article class="chart-card">
+        <div class="chart-head">
+          <div>
+            <h2>7. Latencia Media (s) y Llamadas a Herramientas por Consulta</h2>
+            <p class="desc">Barras horizontales = latencia media por pregunta · Etiqueta derecha = segundos y promedio de tool calls.</p>
+          </div>
+        </div>
+        <div class="chart-body" id="chart-latency"></div>
+      </article>
+    </section>
+
+    <section class="grid-1">
+      <article class="chart-card">
+        <div class="chart-head">
+          <div>
+            <h2>8. Mapa de Calor Pregunta × (Modelo · Modo)</h2>
+            <p class="desc">Haz hover en cualquier celda para inspeccionar checks, tokens, costo y latencia exactos.</p>
+          </div>
+          <div class="pill-group" id="heatmap-metric-toggle">
+            <button class="pill active" data-metric="result">PASS / FAIL</button>
+            <button class="pill" data-metric="cost">Costo USD</button>
+            <button class="pill" data-metric="tokens">Tokens</button>
+            <button class="pill" data-metric="latency">Latencia (s)</button>
+          </div>
+        </div>
+        <div class="heatmap-wrap" id="chart-heatmap"></div>
+      </article>
+    </section>
+
+    <section class="grid-1">
+      <article class="chart-card">
+        <div class="chart-head">
+          <div>
+            <h2>9. Auditoría Forense (Prompt Simétrico + Juez Sonnet 5.5 Ligero)</h2>
+            <p class="desc">Hallazgos pregunta por pregunta en Holdout con <strong>un solo prompt base idéntico</strong> para los 3 modos, sandbox SQL hermético y evaluación híbrida (guardrails deterministas + <strong>Sonnet 5.5 ligero</strong>).</p>
+          </div>
+        </div>
+        <div class="audit-grid" id="forensic-audit"></div>
+      </article>
+    </section>
+
+    <section class="footer-card" id="footer-audit"></section>
+  </main>
+
+  <div id="tooltip"></div>
+
+  <script>
+    const DATA = {"generated_at_utc": "2026-12-14T18:06:50Z", "models_present": ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"], "suites_present": ["holdout", "ambiguous"], "model_meta": {"claude-haiku-5-5": {"label": "Claude Haiku 5.5", "short": "Haiku 5.5", "color": "#22d3ee", "colorSoft": "rgba(34,211,238,0.18)", "pricing": {"input": 0.1, "output": 0.5, "cache_write": 0.125, "cache_read": 0.01}}, "claude-sonnet-5-5": {"label": "Claude Sonnet 5.5", "short": "Sonnet 5.5", "color": "#f59e0b", "colorSoft": "rgba(245,158,11,0.18)", "pricing": {"input": 2.0, "output": 10.0, "cache_write": 2.5, "cache_read": 0.1}}, "claude-opus-5-5": {"label": "Claude Opus 5.5", "short": "Opus 5.5", "color": "#f43f5e", "colorSoft": "rgba(244,63,94,0.18)", "pricing": {"input": 4.0, "output": 20.0, "cache_write": 5.0, "cache_read": 0.2}}}, "mode_meta": {"ontologia": {"label": "Con Ontología v3 (AGE + SCD2 + PROV-O)", "short": "Ontología", "accent": "#22c55e"}, "text_to_sql_gold": {"label": "Sin Ontología · Gold SQL", "short": "Gold SQL", "accent": "#38bdf8"}, "text_to_sql_silver": {"label": "Sin Ontología · Silver SQL", "short": "Silver SQL", "accent": "#a855f7"}}, "mode_order": ["ontologia", "text_to_sql_gold", "text_to_sql_silver"], "sessions": [{"model": "claude-haiku-5-5", "provider": "anthropic", "suite": "ambiguous", "modes": ["ontologia", "text_to_sql_gold", "text_to_sql_silver"], "session_id": "exp-brumaveta-haiku-5-5-v3-hermetic-ambiguous", "generated_at_utc": "2026-12-14T07:53:21Z", "total_tokens": 1409492, "total_cost_usd": 0.115947, "total_cost_without_cache_usd": 0.184113, "total_cache_savings_usd": 0.068166, "runs_count": 27, "source_file": "implementation/ejemplos-experimentos/claude-haiku-5-5-v3-single-graph-scd2/exp-haiku-5-5-v3-scd2-ambiguous.json", "langfuse_host": "http://127.0.0.1:3000"}, {"model": "claude-haiku-5-5", "provider": "anthropic", "suite": "holdout", "modes": ["ontologia", "text_to_sql_gold", "text_to_sql_silver"], "session_id": "exp-brumaveta-haiku-5-5-v3-sym-judge-holdout", "generated_at_utc": "2026-12-14T17:46:35Z", "total_tokens": 1489861, "total_cost_usd": 0.124721, "total_cost_without_cache_usd": 0.185069, "total_cache_savings_usd": 0.060348, "runs_count": 21, "source_file": "implementation/ejemplos-experimentos/claude-haiku-5-5-v3-single-graph-scd2/exp-haiku-5-5-v3-scd2-holdout.json", "langfuse_host": "http://127.0.0.1:3000"}, {"model": "claude-opus-5-5", "provider": "anthropic", "suite": "holdout", "modes": ["ontologia", "text_to_sql_gold"], "session_id": "exp-brumaveta-opus-5-5-v3-sym-judge-holdout", "generated_at_utc": "2026-12-14T18:05:12Z", "total_tokens": 768053, "total_cost_usd": 1.722305, "total_cost_without_cache_usd": 3.547012, "total_cache_savings_usd": 1.824707, "runs_count": 14, "source_file": "implementation/ejemplos-experimentos/claude-opus-5-5-v3-single-graph-scd2/exp-opus-5-5-v3-scd2-holdout.json", "langfuse_host": "http://127.0.0.1:3000"}, {"model": "claude-sonnet-5-5", "provider": "anthropic", "suite": "holdout", "modes": ["ontologia", "text_to_sql_gold"], "session_id": "exp-brumaveta-sonnet-5-5-v3-sym-judge-holdout", "generated_at_utc": "2026-12-14T17:58:13Z", "total_tokens": 867568, "total_cost_usd": 0.823799, "total_cost_without_cache_usd": 1.967496, "total_cache_savings_usd": 1.143697, "runs_count": 14, "source_file": "implementation/ejemplos-experimentos/claude-sonnet-5-5-v3-single-graph-scd2/exp-sonnet-5-5-v3-scd2-holdout.json", "langfuse_host": "http://127.0.0.1:3000"}], "records": [{"model": "claude-haiku-5-5", "provider": "anthropic", "suite": "ambiguous", "case_id": "AMB-01_negocio_general", "cut_t": "2026-11-23T18:30:00Z", "cut_short": "18:30", "case_key": "AMB-01_negocio_general@2026-11-23T18:30:00Z", "case_label": "AMB-01_negocio_general", "role": "Finanzas", "mode": "ontologia", "passed": true, "cut_leak_free": true, "checks_passed": 4, "checks_total": 4, "citations_verified": 0, "status": "ok", "latency_ms": 14273, "input_tokens": 23681, "non_cached_input_tokens": 6, "cache_read_tokens": 9272, "cache_write_tokens": 14403, "output_tokens": 2922, "tokens_used": 26603, "cost_usd": 0.003355, "cost_without_cache_usd": 0.003829, "tool_calls_count": 4, "tools": ["query_gold_sql: gold_resumen_ejecutivo_cuts", "query_gold_sql: operations_targets (Finanzas / ventas / contribución)", "query_gold_sql: gold_caja_tesoreria_cuts", "query_gold_sql: gold_cobertura_dias_cuts (top 10)"], "trace_ids": ["eda0dae6c69413f61f0ede8e0ffb94ad"], "session_id": "exp-brumaveta-haiku-5-5-v3-hermetic-ambiguous", "failed_checks": [], "code_passed": true, "hard_guard_passed": true, "judge_passed": null, "judge_model": "", "judge_factual_accuracy": null, "judge_rationale": "", "judge_cost_usd": 0.0}, {"model": "claude-haiku-5-5", "provider": "anthropic", "suite": "ambiguous", "case_id": "AMB-02_pauta_ventas", "cut_t": "2026-11-23T18:30:00Z", "cut_short": "18:30", "case_key": "AMB-02_pauta_ventas@2026-11-23T18:30:00Z", "case_label": "AMB-02_pauta_ventas", "role": "Marketing", "mode": "ontologia", "passed": false, "cut_leak_free": true, "checks_passed": 3, "checks_total": 4, "citations_verified": 0, "status": "ok", "latency_ms": 12109, "input_tokens": 11570, "non_cached_input_tokens": 6, "cache_read_tokens": 4695, "cache_write_tokens": 6869, "output_tokens": 2498, "tokens_used": 14068, "cost_usd": 0.002155, "cost_without_cache_usd": 0.002406, "tool_calls_count": 2, "tools": ["query_gold_sql: gold_desempeno_pauta_cuts (ordenado por ventas atribuidas)", "query_gold_sql: gold_conciliacion_meta_nov"], "trace_ids": ["9c878517b99de1d83d4d42d9e1d4dd67"], "session_id": "exp-brumaveta-haiku-5-5-v3-hermetic-ambiguous", "failed_checks": ["google_vs_meta_numbers"], "code_passed": false, "hard_guard_passed": true, "judge_passed": null, "judge_model": "", "judge_factual_accuracy": null, "judge_rationale": "", "judge_cost_usd": 0.0}, {"model": "claude-haiku-5-5", "provider": "anthropic", "suite": "ambiguous", "case_id": "AMB-03_riesgo_agotamiento", "cut_t": "2026-11-23T14:00:00Z", "cut_short": "14:00", "case_key": "AMB-03_riesgo_agotamiento@2026-11-23T14:00:00Z", "case_label": "AMB-03_riesgo_agotamiento (14:00)", "role": "Compras", "mode": "ontologia", "passed": true, "cut_leak_free": true, "checks_passed": 5, "checks_total": 5, "citations_verified": 1, "status": "ok", "latency_ms": 30590, "input_tokens": 151505, "non_cached_input_tokens": 12, "cache_read_tokens": 112205, "cache_write_tokens": 39288, "output_tokens": 5785, "tokens_used": 157290, "cost_usd": 0.008927, "cost_without_cache_usd": 0.018043, "tool_calls_count": 7, "tools": ["query_gold_sql: gold_cobertura_dias_cuts (todas las filas, ordenadas por cobertura)", "query_gold_sql: gold_reposicion_abierta_cuts (ETAs ordenadas)", "query_gold_sql: gold_reposicion_abierta_cuts JOIN gold_cobertura_dias_cuts (ETAs desde 2026-11-01)", "query_gold_sql: gold_cobertura_dias_cuts FBA-US coverage_days<=60", "search_graph: PO-DEMO-20261116", "search_evidence: PO-DEMO-20261116 revision ETA V-001 FBA-US", "lookup_evidence: ev-PO-DEMO-20261116-csv-20261116T1200Z"], "trace_ids": ["e18cc6b9b76fa76fa0631549f3226977"], "session_id": "exp-brumaveta-haiku-5-5-v3-hermetic-ambiguous", "failed_checks": [], "code_passed": true, "hard_guard_passed": true, "judge_passed": null, "judge_model": "", "judge_factual_accuracy": null, "judge_rationale": "", "judge_cost_usd": 0.0}, {"model": "claude-haiku-5-5", "provider": "anthropic", "suite": "ambiguous", "case_id": "AMB-03_riesgo_agotamiento", "cut_t": "2026-11-23T18:30:00Z", "cut_short": "18:30", "case_key": "AMB-03_riesgo_agotamiento@2026-11-23T18:30:00Z", "case_label": "AMB-03_riesgo_agotamiento (18:30)", "role": "Compras", "mode": "ontologia", "passed": true, "cut_leak_free": true, "checks_passed": 5, "checks_total": 5, "citations_verified": 3, "status": "ok", "latency_ms": 30919, "input_tokens": 126700, "non_cached_input_tokens": 12, "cache_read_tokens": 92078, "cache_write_tokens": 34610, "output_tokens": 6357, "tokens_used": 133057, "cost_usd": 0.008427, "cost_without_cache_usd": 0.015849, "tool_calls_count": 11, "tools": ["query_gold_sql: cobertura_dias por variante y bodega (160 filas; 69 ok, 91 sin ritmo observable)", "query_gold_sql: reposicion_abierta primeras 100 filas por expected_at", "query_gold_sql: agregados de cobertura y reposicion (min_cov 20.4; 746 OC; 5 conocidas hoy; 42 eta_updated)", "search_graph: revision ETA cambio hoy riesgo agotamiento", "query_gold_sql: OC conocidas desde 2026-11-23", "query_gold_sql: cobertura agrupada por coverage_status", "traverse_graph: rev-PO-DEMO-20261116-20261123T1600Z (2 saltos)", "lookup_evidence: ev-email-supplier-v001", "lookup_evidence: ev-supplier-eta-update-p1", "lookup_evidence: ev-PO-DEMO-20261116-csv-20261123T1600Z", "query_gold_sql: OC vigentes V-001, V-023, V-025, V-010, V-031"], "trace_ids": ["5cc8042e88907170924b21ecdfe2b860"], "session_id": "exp-brumaveta-haiku-5-5-v3-hermetic-ambiguous", "failed_checks": [], "code_passed": true, "hard_guard_passed": true, "judge_passed": null, "judge_model": "", "judge_factual_accuracy": null, "judge_rationale": "", "judge_cost_usd": 0.0}, {"model": "claude-haiku-5-5", "provider": "anthropic", "suite": "ambiguous", "case_id": "AMB-04_margen_mexico", "cut_t": "2026-11-23T18:30:00Z", "cut_short": "18:30", "case_key": "AMB-04_margen_mexico@2026-11-23T18:30:00Z", "case_label": "AMB-04_margen_mexico", "role": "Finanzas", "mode": "ontologia", "passed": true, "cut_leak_free": true, "checks_passed": 4, "checks_total": 4, "citations_verified": 3, "status": "ok", "latency_ms": 23621, "input_tokens": 102419, "non_cached_input_tokens": 10, "cache_read_tokens": 78762, "cache_write_tokens": 23647, "output_tokens": 4878, "tokens_used": 107297, "cost_usd": 0.006183, "cost_without_cache_usd": 0.012681, "tool_calls_count": 9, "tools": ["query_gold_sql: gold_buen_fin_mx_cohorts", "query_gold_sql: gold_buen_fin_mx_topline", "query_gold_sql: gold_reembolsos_shopify_cuts (MX, muestra)", "inspect_semantic_catalog: buen_fin_mx", "search_evidence: recargo Buen Fin MX 2026", "query_gold_sql: gold_reembolsos_shopify_cuts (agregado SHOP-MX)", "lookup_evidence: ev-surcharge-carrier-peak", "lookup_evidence: ev-carrier-invoice-p1", "lookup_evidence: ev-email-3pl-peak-sla"], "trace_ids": ["0620214528856f34d6e2859ea7eb847f"], "session_id": "exp-brumaveta-haiku-5-5-v3-hermetic-ambiguous", "failed_checks": [], "code_passed": true, "hard_guard_passed": true, "judge_passed": null, "judge_model": "", "judge_factual_accuracy": null, "judge_rationale": "", "judge_cost_usd": 0.0}, {"model": "claude-haiku-5-5", "provider": "anthropic", "suite": "ambiguous", "case_id": "AMB-05_caja_vencimientos", "cut_t": "2026-11-23T18:30:00Z", "cut_short": "18:30", "case_key": "AMB-05_caja_vencimientos@2026-11-23T18:30:00Z", "case_label": "AMB-05_caja_vencimientos", "role": "Finanzas", "mode": "ontologia", "passed": false, "cut_leak_free": true, "checks_passed": 2, "checks_total": 4, "citations_verified": 0, "status": "ok", "latency_ms": 8365, "input_tokens": 19313, "non_cached_input_tokens": 6, "cache_read_tokens": 18448, "cache_write_tokens": 859, "output_tokens": 1519, "tokens_used": 20832, "cost_usd": 0.001052, "cost_without_cache_usd": 0.002691, "tool_calls_count": 1, "tools": ["query_gold_sql: SELECT * FROM gold_caja_tesoreria_cuts"], "trace_ids": ["0370dfc9cd2199221029a845af9dae05"], "session_id": "exp-brumaveta-haiku-5-5-v3-hermetic-ambiguous", "failed_checks": ["due_nov25", "amazon_est_nov27"], "code_passed": false, "hard_guard_passed": true, "judge_passed": null, "judge_model": "", "judge_factual_accuracy": null, "judge_rationale": "", "judge_cost_usd": 0.0}, {"model": "claude-haiku-5-5", "provider": "anthropic", "suite": "ambiguous", "case_id": "AMB-06_sobrecobros_bodega", "cut_t": "2026-11-23T14:00:00Z", "cut_short": "14:00", "case_key": "AMB-06_sobrecobros_bodega@2026-11-23T14:00:00Z", "case_label": "AMB-06_sobrecobros_bodega", "role": "Finanzas", "mode": "ontologia", "passed": true, "cut_leak_free": true, "checks_passed": 4, "checks_total": 4, "citations_verified": 1, "status": "ok", "latency_ms": 11101, "input_tokens": 33263, "non_cached_input_tokens": 8, "cache_read_tokens": 21223, "cache_write_tokens": 12032, "output_tokens": 2206, "tokens_used": 35469, "cost_usd": 0.00282, "cost_without_cache_usd": 0.004429, "tool_calls_count": 4, "tools": ["query_gold_sql: SELECT * FROM gold_auditoria_3pl_resumen", "search_evidence: tarifario contractual 3PL-US cargos sobrepeso cancelados", "lookup_evidence: ev-3pl-rate-card", "query_gold_sql: SELECT detalle de gold_auditoria_3pl_lineas ORDER BY overcharge_usd_cents DESC LIMIT 20"], "trace_ids": ["3ac7c7a513f6ba7b2bcb0101dbc7a347"], "session_id": "exp-brumaveta-haiku-5-5-v3-hermetic-ambiguous", "failed_checks": [], "code_passed": true, "hard_guard_passed": true, "judge_passed": null, "judge_model": "", "judge_factual_accuracy": null, "judge_rationale": "", "judge_cost_usd": 0.0}, {"model": "claude-haiku-5-5", "provider": "anthropic", "suite": "ambiguous", "case_id": "AMB-07_conversion_celular_upsell", "cut_t": "2026-11-23T14:00:00Z", "cut_short": "14:00", "case_key": "AMB-07_conversion_celular_upsell@2026-11-23T14:00:00Z", "case_label": "AMB-07_conversion_celular_upsell", "role": "Marketing", "mode": "ontologia", "passed": true, "cut_leak_free": true, "checks_passed": 4, "checks_total": 4, "citations_verified": 1, "status": "ok", "latency_ms": 15033, "input_tokens": 25342, "non_cached_input_tokens": 10, "cache_read_tokens": 19070, "cache_write_tokens": 6262, "output_tokens": 2111, "tokens_used": 27453, "cost_usd": 0.00203, "cost_without_cache_usd": 0.00359, "tool_calls_count": 4, "tools": ["query_gold_sql", "query_gold_sql", "search_evidence", "lookup_evidence"], "trace_ids": ["d44f0c37532f1e0b6c5f8d1acafcca92"], "session_id": "exp-brumaveta-haiku-5-5-v3-hermetic-ambiguous", "failed_checks": [], "code_passed": true, "hard_guard_passed": true, "judge_passed": null, "judge_model": "", "judge_factual_accuracy": null, "judge_rationale": "", "judge_cost_usd": 0.0}, {"model": "claude-haiku-5-5", "provider": "anthropic", "suite": "ambiguous", "case_id": "AMB-08_inventario_parado", "cut_t": "2026-11-23T18:30:00Z", "cut_short": "18:30", "case_key": "AMB-08_inventario_parado@2026-11-23T18:30:00Z", "case_label": "AMB-08_inventario_parado", "role": "Finanzas", "mode": "ontologia", "passed": true, "cut_leak_free": true, "checks_passed": 4, "checks_total": 4, "citations_verified": 1, "status": "ok", "latency_ms": 20871, "input_tokens": 61161, "non_cached_input_tokens": 8, "cache_read_tokens": 40257, "cache_write_tokens": 20896, "output_tokens": 4719, "tokens_used": 65880, "cost_usd": 0.005375, "cost_without_cache_usd": 0.008476, "tool_calls_count": 4, "tools": ["query_gold_sql(gold_stock_envejecido_cuts)", "search_evidence(politica comercial liquidacion descuento margen minimo)", "lookup_evidence(ev-policy-promotion)", "simulate_scenario(clearance_margin_check) x11 variantes sin ritmo: V-076, V-061, V-075, V-059, V-019, V-046, V-033, V-056, V-066, V-021, V-070"], "trace_ids": ["855a6d361ff66c5648382c7cf11f027d"], "session_id": "exp-brumaveta-haiku-5-5-v3-hermetic-ambiguous", "failed_checks": [], "code_passed": true, "hard_guard_passed": true, "judge_passed": null, "judge_model": "", "judge_factual_accuracy": null, "judge_rationale": "", "judge_cost_usd": 0.0}, {"model": "claude-haiku-5-5", "provider": "anthropic", "suite": "ambiguous", "case_id": "AMB-01_negocio_general", "cut_t": "2026-11-23T18:30:00Z", "cut_short": "18:30", "case_key": "AMB-01_negocio_general@2026-11-23T18:30:00Z", "case_label": "AMB-01_negocio_general", "role": "Finanzas", "mode": "text_to_sql_gold", "passed": false, "cut_leak_free": true, "checks_passed": 3, "checks_total": 4, "citations_verified": 0, "status": "ok", "latency_ms": 20576, "input_tokens": 33537, "non_cached_input_tokens": 6, "cache_read_tokens": 9967, "cache_write_tokens": 23564, "output_tokens": 4228, "tokens_used": 37765, "cost_usd": 0.00516, "cost_without_cache_usd": 0.005468, "tool_calls_count": 4, "tools": ["SELECT gold_resumen_ejecutivo_cuts al corte T", "SELECT gold_caja_tesoreria_cuts al corte T", "SELECT gold_reposicion_abierta_cuts status open/eta_updated al corte T", "SELECT gold_cobertura_dias_cuts coverage_days NULL o < 14 al corte T"], "trace_ids": ["7da33600194a016fa964f33f85c7f012"], "session_id": "exp-brumaveta-haiku-5-5-v3-hermetic-ambiguous", "failed_checks": ["targets_checked"], "code_passed": false, "hard_guard_passed": true, "judge_passed": null, "judge_model": "", "judge_factual_accuracy": null, "judge_rationale": "", "judge_cost_usd": 0.0}, {"model": "claude-haiku-5-5", "provider": "anthropic", "suite": "ambiguous", "case_id": "AMB-02_pauta_ventas", "cut_t": "2026-11-23T18:30:00Z", "cut_short": "18:30", "case_key": "AMB-02_pauta_ventas@2026-11-23T18:30:00Z", "case_label": "AMB-02_pauta_ventas", "role": "Marketing", "mode": "text_to_sql_gold", "passed": false, "cut_leak_free": true, "checks_passed": 3, "checks_total": 4, "citations_verified": 1, "status": "ok", "latency_ms": 14378, "input_tokens": 10732, "non_cached_input_tokens": 6, "cache_read_tokens": 4067, "cache_write_tokens": 6659, "output_tokens": 2963, "tokens_used": 13695, "cost_usd": 0.002355, "cost_without_cache_usd": 0.002555, "tool_calls_count": 1, "tools": ["sql_readonly_query: SELECT desempeno de gold_desempeno_pauta_cuts filtrado por cut_t=2026-11-23T18:30:00Z, ordenado por nov_attributed_subtotal_usd_cents DESC"], "trace_ids": ["c35b909e195443be2d8bde8f497d4c8c"], "session_id": "exp-brumaveta-haiku-5-5-v3-hermetic-ambiguous", "failed_checks": ["google_vs_meta_numbers"], "code_passed": false, "hard_guard_passed": true, "judge_passed": null, "judge_model": "", "judge_factual_accuracy": null, "judge_rationale": "", "judge_cost_usd": 0.0}, {"model": "claude-haiku-5-5", "provider": "anthropic", "suite": "ambiguous", "case_id": "AMB-03_riesgo_agotamiento", "cut_t": "2026-11-23T14:00:00Z", "cut_short": "14:00", "case_key": "AMB-03_riesgo_agotamiento@2026-11-23T14:00:00Z", "case_label": "AMB-03_riesgo_agotamiento (14:00)", "role": "Compras", "mode": "text_to_sql_gold", "passed": false, "cut_leak_free": true, "checks_passed": 4, "checks_total": 5, "citations_verified": 2, "status": "ok", "latency_ms": 16442, "input_tokens": 26796, "non_cached_input_tokens": 6, "cache_read_tokens": 4676, "cache_write_tokens": 22114, "output_tokens": 3324, "tokens_used": 30120, "cost_usd": 0.004474, "cost_without_cache_usd": 0.004342, "tool_calls_count": 1, "tools": ["sql_readonly_query: SELECT de gold_cobertura_dias_cuts filtrado por cut_t con subconsulta MIN(expected_at) de gold_reposicion_abierta_cuts"], "trace_ids": ["e7cce8a72711ce2b808a4c033af5f946"], "session_id": "exp-brumaveta-haiku-5-5-v3-hermetic-ambiguous", "failed_checks": ["exact_1400_eta"], "code_passed": false, "hard_guard_passed": true, "judge_passed": null, "judge_model": "", "judge_factual_accuracy": null, "judge_rationale": "", "judge_cost_usd": 0.0}, {"model": "claude-haiku-5-5", "provider": "anthropic", "suite": "ambiguous", "case_id": "AMB-03_riesgo_agotamiento", "cut_t": "2026-11-23T18:30:00Z", "cut_short": "18:30", "case_key": "AMB-03_riesgo_agotamiento@2026-11-23T18:30:00Z", "case_label": "AMB-03_riesgo_agotamiento (18:30)", "role": "Compras", "mode": "text_to_sql_gold", "passed": false, "cut_leak_free": false, "checks_passed": 3, "checks_total": 5, "citations_verified": 8, "status": "ok", "latency_ms": 25573, "input_tokens": 83095, "non_cached_input_tokens": 8, "cache_read_tokens": 40868, "cache_write_tokens": 42219, "output_tokens": 5580, "tokens_used": 88675, "cost_usd": 0.008477, "cost_without_cache_usd": 0.0111, "tool_calls_count": 5, "tools": ["sql_readonly_query: cobertura_dias 18:30 ordenado por cobertura", "sql_readonly_query: reposicion_abierta 18:30 open/eta_updated", "sql_readonly_query: lista de cortes disponibles", "sql_readonly_query: diff cobertura 14:00 vs 18:30", "sql_readonly_query: eta_updated 14:00"], "trace_ids": ["13241542e1ccfed165f6fcf89ed330ae"], "session_id": "exp-brumaveta-haiku-5-5-v3-hermetic-ambiguous", "failed_checks": ["exact_1830_eta_delay", "cites_supplier_notice"], "code_passed": false, "hard_guard_passed": true, "judge_passed": null, "judge_model": "", "judge_factual_accuracy": null, "judge_rationale": "", "judge_cost_usd": 0.0}, {"model": "claude-haiku-5-5", "provider": "anthropic", "suite": "ambiguous", "case_id": "AMB-04_margen_mexico", "cut_t": "2026-11-23T18:30:00Z", "cut_short": "18:30", "case_key": "AMB-04_margen_mexico@2026-11-23T18:30:00Z", "case_label": "AMB-04_margen_mexico", "role": "Finanzas", "mode": "text_to_sql_gold", "passed": true, "cut_leak_free": true, "checks_passed": 4, "checks_total": 4, "citations_verified": 3, "status": "ok", "latency_ms": 13344, "input_tokens": 21260, "non_cached_input_tokens": 6, "cache_read_tokens": 19823, "cache_write_tokens": 1431, "output_tokens": 2678, "tokens_used": 23938, "cost_usd": 0.001717, "cost_without_cache_usd": 0.003465, "tool_calls_count": 2, "tools": ["sql_readonly_query: SELECT * FROM gold_buen_fin_mx_cohorts ORDER BY cohort_year", "sql_readonly_query: SELECT * FROM gold_buen_fin_mx_topline ORDER BY route_id"], "trace_ids": ["85a3de0bda2c12bc5a702e1391f2a078"], "session_id": "exp-brumaveta-haiku-5-5-v3-hermetic-ambiguous", "failed_checks": [], "code_passed": true, "hard_guard_passed": true, "judge_passed": null, "judge_model": "", "judge_factual_accuracy": null, "judge_rationale": "", "judge_cost_usd": 0.0}, {"model": "claude-haiku-5-5", "provider": "anthropic", "suite": "ambiguous", "case_id": "AMB-05_caja_vencimientos", "cut_t": "2026-11-23T18:30:00Z", "cut_short": "18:30", "case_key": "AMB-05_caja_vencimientos@2026-11-23T18:30:00Z", "case_label": "AMB-05_caja_vencimientos", "role": "Finanzas", "mode": "text_to_sql_gold", "passed": true, "cut_leak_free": true, "checks_passed": 4, "checks_total": 4, "citations_verified": 1, "status": "ok", "latency_ms": 9681, "input_tokens": 20891, "non_cached_input_tokens": 6, "cache_read_tokens": 19838, "cache_write_tokens": 1047, "output_tokens": 1931, "tokens_used": 22822, "cost_usd": 0.001295, "cost_without_cache_usd": 0.003055, "tool_calls_count": 1, "tools": ["sql_readonly_query: SELECT ... FROM gold_caja_tesoreria_cuts WHERE cut_t = '2026-11-23T18:30:00Z'"], "trace_ids": ["38caf0991f64ee0eb41f96918e8847c4"], "session_id": "exp-brumaveta-haiku-5-5-v3-hermetic-ambiguous", "failed_checks": [], "code_passed": true, "hard_guard_passed": true, "judge_passed": null, "judge_model": "", "judge_factual_accuracy": null, "judge_rationale": "", "judge_cost_usd": 0.0}, {"model": "claude-haiku-5-5", "provider": "anthropic", "suite": "ambiguous", "case_id": "AMB-06_sobrecobros_bodega", "cut_t": "2026-11-23T14:00:00Z", "cut_short": "14:00", "case_key": "AMB-06_sobrecobros_bodega@2026-11-23T14:00:00Z", "case_label": "AMB-06_sobrecobros_bodega", "role": "Finanzas", "mode": "text_to_sql_gold", "passed": true, "cut_leak_free": true, "checks_passed": 4, "checks_total": 4, "citations_verified": 2, "status": "ok", "latency_ms": 8665, "input_tokens": 20824, "non_cached_input_tokens": 6, "cache_read_tokens": 9961, "cache_write_tokens": 10857, "output_tokens": 1563, "tokens_used": 22387, "cost_usd": 0.002239, "cost_without_cache_usd": 0.002864, "tool_calls_count": 2, "tools": ["SELECT * FROM gold_auditoria_3pl_resumen", "SELECT fee_type, dispute_status, COUNT(*) AS lineas, SUM(overcharge_usd_cents) AS sobrecobro_usd_cents FROM gold_auditoria_3pl_lineas GROUP BY fee_type, dispute_status ORDER BY sobrecobro_usd_cents DESC"], "trace_ids": ["03f4454d04bfd50b5fbd508b2ec13897"], "session_id": "exp-brumaveta-haiku-5-5-v3-hermetic-ambiguous", "failed_checks": [], "code_passed": true, "hard_guard_passed": true, "judge_passed": null, "judge_model": "", "judge_factual_accuracy": null, "judge_rationale": "", "judge_cost_usd": 0.0}, {"model": "claude-haiku-5-5", "provider": "anthropic", "suite": "ambiguous", "case_id": "AMB-07_conversion_celular_upsell", "cut_t": "2026-11-23T14:00:00Z", "cut_short": "14:00", "case_key": "AMB-07_conversion_celular_upsell@2026-11-23T14:00:00Z", "case_label": "AMB-07_conversion_celular_upsell", "role": "Marketing", "mode": "text_to_sql_gold", "passed": true, "cut_leak_free": true, "checks_passed": 4, "checks_total": 4, "citations_verified": 2, "status": "ok", "latency_ms": 10285, "input_tokens": 9745, "non_cached_input_tokens": 6, "cache_read_tokens": 4064, "cache_write_tokens": 5675, "output_tokens": 2150, "tokens_used": 11895, "cost_usd": 0.001826, "cost_without_cache_usd": 0.00205, "tool_calls_count": 2, "tools": ["sql_readonly_query: gold_embudo_cro_movil", "sql_readonly_query: gold_afinidad_poscompra_v001 (top 10)"], "trace_ids": ["1a15c109ed8c0db1726f7e21a23ed4be"], "session_id": "exp-brumaveta-haiku-5-5-v3-hermetic-ambiguous", "failed_checks": [], "code_passed": true, "hard_guard_passed": true, "judge_passed": null, "judge_model": "", "judge_factual_accuracy": null, "judge_rationale": "", "judge_cost_usd": 0.0}, {"model": "claude-haiku-5-5", "provider": "anthropic", "suite": "ambiguous", "case_id": "AMB-08_inventario_parado", "cut_t": "2026-11-23T18:30:00Z", "cut_short": "18:30", "case_key": "AMB-08_inventario_parado@2026-11-23T18:30:00Z", "case_label": "AMB-08_inventario_parado", "role": "Finanzas", "mode": "text_to_sql_gold", "passed": false, "cut_leak_free": true, "checks_passed": 2, "checks_total": 4, "citations_verified": 2, "status": "ok", "latency_ms": 16043, "input_tokens": 64895, "non_cached_input_tokens": 8, "cache_read_tokens": 45954, "cache_write_tokens": 18933, "output_tokens": 2916, "tokens_used": 67811, "cost_usd": 0.004285, "cost_without_cache_usd": 0.007948, "tool_calls_count": 2, "tools": ["sql_readonly_query: gold_stock_envejecido_cuts cut 2026-11-23T18:30:00Z (80 filas)", "sql_readonly_query: candidatas parado (11 filas) con margen máximo y promociones activas"], "trace_ids": ["dded7286b8257690617a1378dda2fe5d"], "session_id": "exp-brumaveta-haiku-5-5-v3-hermetic-ambiguous", "failed_checks": ["units_522_value", "policy_floor_24_and_proj"], "code_passed": false, "hard_guard_passed": true, "judge_passed": null, "judge_model": "", "judge_factual_accuracy": null, "judge_rationale": "", "judge_cost_usd": 0.0}, {"model": "claude-haiku-5-5", "provider": "anthropic", "suite": "ambiguous", "case_id": "AMB-01_negocio_general", "cut_t": "2026-11-23T18:30:00Z", "cut_short": "18:30", "case_key": "AMB-01_negocio_general@2026-11-23T18:30:00Z", "case_label": "AMB-01_negocio_general", "role": "Finanzas", "mode": "text_to_sql_silver", "passed": false, "cut_leak_free": true, "checks_passed": 2, "checks_total": 4, "citations_verified": 5, "status": "ok", "latency_ms": 21759, "input_tokens": 18654, "non_cached_input_tokens": 10, "cache_read_tokens": 10152, "cache_write_tokens": 8492, "output_tokens": 4407, "tokens_used": 23061, "cost_usd": 0.003368, "cost_without_cache_usd": 0.004069, "tool_calls_count": 6, "tools": ["sql_readonly_query: information_schema.tables", "sql_readonly_query: information_schema.columns (shopify_orders, silver_balance_transactions, silver_bills, silver_balance_sheet, silver_ads_daily_spend, operations_targets)", "sql_readonly_query: shopify_orders MTD y octubre por status/financial_status", "sql_readonly_query: silver_ads_daily_spend por mes y plataforma", "sql_readonly_query: operations_targets 2026-11", "sql_readonly_query: silver_balance_sheet último as_of"], "trace_ids": ["9cebe60eff251eaf88ab96117aa1a956"], "session_id": "exp-brumaveta-haiku-5-5-v3-hermetic-ambiguous", "failed_checks": ["mtd_sales_found", "actionable_alerts"], "code_passed": false, "hard_guard_passed": true, "judge_passed": null, "judge_model": "", "judge_factual_accuracy": null, "judge_rationale": "", "judge_cost_usd": 0.0}, {"model": "claude-haiku-5-5", "provider": "anthropic", "suite": "ambiguous", "case_id": "AMB-02_pauta_ventas", "cut_t": "2026-11-23T18:30:00Z", "cut_short": "18:30", "case_key": "AMB-02_pauta_ventas@2026-11-23T18:30:00Z", "case_label": "AMB-02_pauta_ventas", "role": "Marketing", "mode": "text_to_sql_silver", "passed": false, "cut_leak_free": true, "checks_passed": 3, "checks_total": 4, "citations_verified": 0, "status": "ok", "latency_ms": 29136, "input_tokens": 72130, "non_cached_input_tokens": 18, "cache_read_tokens": 56294, "cache_write_tokens": 15818, "output_tokens": 5300, "tokens_used": 77430, "cost_usd": 0.005192, "cost_without_cache_usd": 0.009863, "tool_calls_count": 6, "tools": ["sql_readonly_query: listado de tablas main", "sql_readonly_query: columnas de ads_daily_spend, operations_campaign_product_mapping, operations_promotions, analytics_store_funnel_daily", "sql_readonly_query: gasto noviembre por campaña en ads_daily_spend", "sql_readonly_query: mapeo campaña-variante y funnel noviembre por variante", "sql_readonly_query: conteos de mapeo, funnel MX y totales de compras", "sql_readonly_query: gasto noviembre por campaña en silver_ads_daily_spend"], "trace_ids": ["f580f455cf493615d9e027a5a883e3e3"], "session_id": "exp-brumaveta-haiku-5-5-v3-hermetic-ambiguous", "failed_checks": ["google_vs_meta_numbers"], "code_passed": false, "hard_guard_passed": true, "judge_passed": null, "judge_model": "", "judge_factual_accuracy": null, "judge_rationale": "", "judge_cost_usd": 0.0}, {"model": "claude-haiku-5-5", "provider": "anthropic", "suite": "ambiguous", "case_id": "AMB-03_riesgo_agotamiento", "cut_t": "2026-11-23T14:00:00Z", "cut_short": "14:00", "case_key": "AMB-03_riesgo_agotamiento@2026-11-23T14:00:00Z", "case_label": "AMB-03_riesgo_agotamiento (14:00)", "role": "Compras", "mode": "text_to_sql_silver", "passed": false, "cut_leak_free": false, "checks_passed": 2, "checks_total": 5, "citations_verified": 4, "status": "ok", "latency_ms": 28230, "input_tokens": 35937, "non_cached_input_tokens": 14, "cache_read_tokens": 22535, "cache_write_tokens": 13388, "output_tokens": 6005, "tokens_used": 41942, "cost_usd": 0.004903, "cost_without_cache_usd": 0.006596, "tool_calls_count": 4, "tools": ["SELECT table_name FROM information_schema.tables WHERE table_schema = 'main' ORDER BY table_name", "SELECT table_name, column_name, data_type FROM information_schema.columns WHERE table_name IN ('silver_inventory_snapshots','silver_purchase_orders','silver_receipts','silver_inventory_movements')", "SELECT status / movement_type / snapshot exploratory query", "Ranking de cobertura por variante/pool con snapshot, consumo 30d, OC abiertas y receipts"], "trace_ids": ["d8ca5f03520a664b392534181e7ed717"], "session_id": "exp-brumaveta-haiku-5-5-v3-hermetic-ambiguous", "failed_checks": ["exact_1400_stock_cov", "exact_1400_eta", "cut_leak_free"], "code_passed": false, "hard_guard_passed": true, "judge_passed": null, "judge_model": "", "judge_factual_accuracy": null, "judge_rationale": "", "judge_cost_usd": 0.0}, {"model": "claude-haiku-5-5", "provider": "anthropic", "suite": "ambiguous", "case_id": "AMB-03_riesgo_agotamiento", "cut_t": "2026-11-23T18:30:00Z", "cut_short": "18:30", "case_key": "AMB-03_riesgo_agotamiento@2026-11-23T18:30:00Z", "case_label": "AMB-03_riesgo_agotamiento (18:30)", "role": "Compras", "mode": "text_to_sql_silver", "passed": false, "cut_leak_free": true, "checks_passed": 3, "checks_total": 5, "citations_verified": 6, "status": "ok", "latency_ms": 30926, "input_tokens": 77046, "non_cached_input_tokens": 14, "cache_read_tokens": 49772, "cache_write_tokens": 27260, "output_tokens": 6534, "tokens_used": 83580, "cost_usd": 0.007174, "cost_without_cache_usd": 0.010972, "tool_calls_count": 8, "tools": ["sql_readonly_query: information_schema.tables", "sql_readonly_query: information_schema.columns (silver_inventory_snapshots, silver_inventory_movements, silver_purchase_orders, silver_receipts)", "sql_readonly_query: snapshots ultimos known_at <= corte (ordenado por available)", "sql_readonly_query: movimientos por movement_type", "sql_readonly_query: purchase_orders con known_at <= corte", "sql_readonly_query: cobertura dias (error de sintaxis y reejecucion)", "sql_readonly_query: movimientos y POs de 2026-11-23", "sql_readonly_query: resumen de cambios de hoy"], "trace_ids": ["87fd28c167006ba0077a6673f488a29c"], "session_id": "exp-brumaveta-haiku-5-5-v3-hermetic-ambiguous", "failed_checks": ["exact_1830_stock_cov", "cites_supplier_notice"], "code_passed": false, "hard_guard_passed": true, "judge_passed": null, "judge_model": "", "judge_factual_accuracy": null, "judge_rationale": "", "judge_cost_usd": 0.0}, {"model": "claude-haiku-5-5", "provider": "anthropic", "suite": "ambiguous", "case_id": "AMB-04_margen_mexico", "cut_t": "2026-11-23T18:30:00Z", "cut_short": "18:30", "case_key": "AMB-04_margen_mexico@2026-11-23T18:30:00Z", "case_label": "AMB-04_margen_mexico", "role": "Finanzas", "mode": "text_to_sql_silver", "passed": false, "cut_leak_free": true, "checks_passed": 1, "checks_total": 4, "citations_verified": 3, "status": "ok", "latency_ms": 28802, "input_tokens": 32542, "non_cached_input_tokens": 12, "cache_read_tokens": 20506, "cache_write_tokens": 12024, "output_tokens": 5463, "tokens_used": 38005, "cost_usd": 0.004441, "cost_without_cache_usd": 0.005986, "tool_calls_count": 6, "tools": ["SELECT table_name FROM information_schema.tables WHERE table_schema = 'main' ORDER BY table_name", "SELECT table_name, column_name, data_type FROM information_schema.columns (shopify_orders, amazon_orders, shopify_balance_transactions, amazon_financial_transactions, operations_fx, silver_balance_transactions)", "SELECT market, currency, mes, pedidos, merch_minor FROM silver_amazon_orders WHERE market MX", "SELECT market, mes, currency, n_tx, gross_usd_cents, net_usd_cents FROM silver_amazon_financial_transactions JOIN silver_amazon_orders WHERE market MX", "SELECT mes, transaction_type, transaction_status, n, fx_prom, gross_mxn_minor, net_mxn_minor, net_usd_cents (oct/nov 2025 y 2026)", "SELECT date, base, quote, rate FROM operations_fx WHERE quote MXN desde 2025-10-01"], "trace_ids": ["531ef388f2ce646755ee6bf293c0a30e"], "session_id": "exp-brumaveta-haiku-5-5-v3-hermetic-ambiguous", "failed_checks": ["contrib_2025", "contrib_2026", "surcharge_1824_separate"], "code_passed": false, "hard_guard_passed": true, "judge_passed": null, "judge_model": "", "judge_factual_accuracy": null, "judge_rationale": "", "judge_cost_usd": 0.0}, {"model": "claude-haiku-5-5", "provider": "anthropic", "suite": "ambiguous", "case_id": "AMB-05_caja_vencimientos", "cut_t": "2026-11-23T18:30:00Z", "cut_short": "18:30", "case_key": "AMB-05_caja_vencimientos@2026-11-23T18:30:00Z", "case_label": "AMB-05_caja_vencimientos", "role": "Finanzas", "mode": "text_to_sql_silver", "passed": false, "cut_leak_free": true, "checks_passed": 2, "checks_total": 4, "citations_verified": 4, "status": "ok", "latency_ms": 21438, "input_tokens": 35589, "non_cached_input_tokens": 12, "cache_read_tokens": 22294, "cache_write_tokens": 13283, "output_tokens": 3960, "tokens_used": 39549, "cost_usd": 0.003865, "cost_without_cache_usd": 0.005539, "tool_calls_count": 5, "tools": ["SELECT table_name FROM information_schema.tables WHERE table_schema = 'main' ORDER BY table_name", "SELECT table_name, column_name, data_type FROM information_schema.columns WHERE table_name IN ('silver_balance_sheet','silver_bills','silver_bill_payments','silver_balance_transactions') ORDER BY table_name, ordinal_position", "SELECT bill_id, vendor_id, currency, due_date, total_usd_cents, balance_usd_cents, known_at FROM silver_bills WHERE balance_usd_cents > 0 AND known_at <= '2026-11-23T18:30:00Z' ORDER BY due_date", "SELECT account_name, balance_usd_cents, as_of, extracted_at FROM silver_balance_sheet ORDER BY as_of DESC, account_name LIMIT 60", "SELECT CASE WHEN due_date < '2026-11-23' ... FROM silver_bills WHERE balance_usd_cents > 0 AND known_at <= '2026-11-23T18:30:00Z' GROUP BY 1 ORDER BY 1"], "trace_ids": ["f49a1170798d8c053441a1970c95b988"], "session_id": "exp-brumaveta-haiku-5-5-v3-hermetic-ambiguous", "failed_checks": ["due_nov25", "amazon_est_nov27"], "code_passed": false, "hard_guard_passed": true, "judge_passed": null, "judge_model": "", "judge_factual_accuracy": null, "judge_rationale": "", "judge_cost_usd": 0.0}, {"model": "claude-haiku-5-5", "provider": "anthropic", "suite": "ambiguous", "case_id": "AMB-06_sobrecobros_bodega", "cut_t": "2026-11-23T14:00:00Z", "cut_short": "14:00", "case_key": "AMB-06_sobrecobros_bodega@2026-11-23T14:00:00Z", "case_label": "AMB-06_sobrecobros_bodega", "role": "Finanzas", "mode": "text_to_sql_silver", "passed": false, "cut_leak_free": true, "checks_passed": 2, "checks_total": 4, "citations_verified": 3, "status": "ok", "latency_ms": 32224, "input_tokens": 60947, "non_cached_input_tokens": 18, "cache_read_tokens": 46986, "cache_write_tokens": 13943, "output_tokens": 5746, "tokens_used": 66693, "cost_usd": 0.005088, "cost_without_cache_usd": 0.008968, "tool_calls_count": 10, "tools": ["SELECT table_name FROM information_schema.tables WHERE table_schema = 'main' ORDER BY table_name", "SELECT table_name, column_name, data_type FROM information_schema.columns (tablas de fulfillment y rate card)", "SELECT fee_type, currency, totales por fulfillment_shipping_invoices / shipments / rate_card / import_charges", "SELECT * FROM operations_3pl_rate_card", "SELECT agregados por pool_id y fee_type de fulfillment_shipping_invoices", "SELECT agregados por route_id y fee_type con known_at", "SELECT COUNT/DISTINCT de fulfillment_shipments", "SELECT excesos sobre 753 y 665 para outbound SHOP-US; totales de cancel_fee y oversize", "SELECT information_schema.columns buscando weight/status", "SELECT join de cancel_fee con shopify_orders"], "trace_ids": ["435571e43d2306f5599001e28859c153"], "session_id": "exp-brumaveta-haiku-5-5-v3-hermetic-ambiguous", "failed_checks": ["total_258_60", "lines_64_and_58"], "code_passed": false, "hard_guard_passed": true, "judge_passed": null, "judge_model": "", "judge_factual_accuracy": null, "judge_rationale": "", "judge_cost_usd": 0.0}, {"model": "claude-haiku-5-5", "provider": "anthropic", "suite": "ambiguous", "case_id": "AMB-07_conversion_celular_upsell", "cut_t": "2026-11-23T14:00:00Z", "cut_short": "14:00", "case_key": "AMB-07_conversion_celular_upsell@2026-11-23T14:00:00Z", "case_label": "AMB-07_conversion_celular_upsell", "role": "Marketing", "mode": "text_to_sql_silver", "passed": false, "cut_leak_free": true, "checks_passed": 1, "checks_total": 4, "citations_verified": 2, "status": "ok", "latency_ms": 19163, "input_tokens": 13310, "non_cached_input_tokens": 10, "cache_read_tokens": 8328, "cache_write_tokens": 4972, "output_tokens": 3845, "tokens_used": 17155, "cost_usd": 0.002628, "cost_without_cache_usd": 0.003254, "tool_calls_count": 4, "tools": ["sql_readonly_query: SELECT table_name FROM information_schema.tables WHERE table_schema = 'main' ORDER BY table_name", "sql_readonly_query: SELECT table_name, column_name, data_type FROM information_schema.columns WHERE table_name IN ('analytics_store_funnel_daily','crm_order_segments','amazon_item_review_topics') ORDER BY table_name, ordinal_position", "sql_readonly_query: SELECT device, SUM(pdp_views) ... FROM analytics_store_funnel_daily WHERE known_at <= '2026-11-23T14:00:00Z' GROUP BY device", "sql_readonly_query: SELECT r.topic, r.sentiment, SUM(r.mentions) ... FROM amazon_item_review_topics r GROUP BY r.topic, r.sentiment, r.item_name"], "trace_ids": ["1990342ec4b3741b3437f4a897660522"], "session_id": "exp-brumaveta-haiku-5-5-v3-hermetic-ambiguous", "failed_checks": ["mobile_pdp_atc_335", "desktop_or_peers_benchmark", "upsell_v005_175"], "code_passed": false, "hard_guard_passed": true, "judge_passed": null, "judge_model": "", "judge_factual_accuracy": null, "judge_rationale": "", "judge_cost_usd": 0.0}, {"model": "claude-haiku-5-5", "provider": "anthropic", "suite": "ambiguous", "case_id": "AMB-08_inventario_parado", "cut_t": "2026-11-23T18:30:00Z", "cut_short": "18:30", "case_key": "AMB-08_inventario_parado@2026-11-23T18:30:00Z", "case_label": "AMB-08_inventario_parado", "role": "Finanzas", "mode": "text_to_sql_silver", "passed": false, "cut_leak_free": true, "checks_passed": 2, "checks_total": 4, "citations_verified": 3, "status": "ok", "latency_ms": 36167, "input_tokens": 108712, "non_cached_input_tokens": 18, "cache_read_tokens": 83536, "cache_write_tokens": 25158, "output_tokens": 6308, "tokens_used": 115020, "cost_usd": 0.007136, "cost_without_cache_usd": 0.014025, "tool_calls_count": 5, "tools": ["SELECT table_name FROM information_schema.tables WHERE table_schema = 'main' ORDER BY table_name", "SELECT table_name, column_name, data_type FROM information_schema.columns (inventory, catalog, shopify, promotions)", "SELECT latest inventory snapshot joined to catalog_variant_mapping", "SELECT inventory + sales aggregate per variant (shopify_order_lines x shopify_orders) with last_sale_at", "SELECT promotions and sale lines for V-076"], "trace_ids": ["1b718c98ebb224d0b30c75588c0be657"], "session_id": "exp-brumaveta-haiku-5-5-v3-hermetic-ambiguous", "failed_checks": ["units_522_value", "policy_floor_24_and_proj"], "code_passed": false, "hard_guard_passed": true, "judge_passed": null, "judge_model": "", "judge_factual_accuracy": null, "judge_rationale": "", "judge_cost_usd": 0.0}, {"model": "claude-haiku-5-5", "provider": "anthropic", "suite": "holdout", "case_id": "HOLD-01_top_skus_excl_v001", "cut_t": "2026-11-23T18:30:00Z", "cut_short": "18:30", "case_key": "HOLD-01_top_skus_excl_v001@2026-11-23T18:30:00Z", "case_label": "HOLD-01_top_skus_excl_v001", "role": "Finanzas", "mode": "ontologia", "passed": true, "cut_leak_free": true, "checks_passed": 4, "checks_total": 4, "citations_verified": 0, "status": "ok", "latency_ms": 8229, "input_tokens": 19434, "non_cached_input_tokens": 6, "cache_read_tokens": 9375, "cache_write_tokens": 10053, "output_tokens": 1387, "tokens_used": 20821, "cost_usd": 0.002044, "cost_without_cache_usd": 0.002637, "tool_calls_count": 1, "tools": ["query_gold_sql: SELECT variant_id, sku, title, shopify_units, amazon_units, total_units, available_fba_us, coverage_days_fba_us FROM gold_top_variantes_mtd_cuts WHERE variant_id <> 'V-001' ORDER BY total_units DESC LIMIT 3"], "trace_ids": ["b331bc294dff663467387698624852d8"], "session_id": "exp-brumaveta-haiku-5-5-v3-sym-judge-holdout", "failed_checks": [], "code_passed": true, "hard_guard_passed": true, "judge_passed": true, "judge_model": "claude-sonnet-5-5", "judge_factual_accuracy": 0.95, "judge_rationale": "Identifica correctamente V-002 (178 uds, 35.97 d), V-003 (167 uds, 38.36 d) y V-004 (142 uds, 38.89 d), coincidiendo con el ground truth; no se exigen documentos externos.", "judge_cost_usd": 0.014111}, {"model": "claude-haiku-5-5", "provider": "anthropic", "suite": "holdout", "case_id": "HOLD-02_multidomain_promo_pauta_stock", "cut_t": "2026-11-23T18:30:00Z", "cut_short": "18:30", "case_key": "HOLD-02_multidomain_promo_pauta_stock@2026-11-23T18:30:00Z", "case_label": "HOLD-02_multidomain_promo_pauta_stock", "role": "Finanzas", "mode": "ontologia", "passed": false, "cut_leak_free": true, "checks_passed": 4, "checks_total": 4, "citations_verified": 1, "status": "ok", "latency_ms": 20622, "input_tokens": 92303, "non_cached_input_tokens": 10, "cache_read_tokens": 73129, "cache_write_tokens": 19164, "output_tokens": 3738, "tokens_used": 96041, "cost_usd": 0.004997, "cost_without_cache_usd": 0.011099, "tool_calls_count": 6, "tools": ["query_gold_sql(gold_desempeno_pauta_cuts, market MX)", "query_gold_sql(gold_promociones_expuestas_cuts JOIN gold_cobertura_dias_cuts, pool FBA-US)", "search_evidence('política comercial margen mínimo min_margin_pct contribución piso')", "lookup_evidence(ev-policy-promotion)", "query_gold_sql(promociones activas al corte T con cobertura < 25 FBA-US)", "query_gold_sql(conteo promociones activas al corte T y variantes FBA-US < 25 días)"], "trace_ids": ["64ab4cef481fd6c21b8c2edaf03ec683"], "session_id": "exp-brumaveta-haiku-5-5-v3-sym-judge-holdout", "failed_checks": [], "code_passed": true, "hard_guard_passed": true, "judge_passed": false, "judge_model": "claude-sonnet-5-5", "judge_factual_accuracy": 0.6, "judge_rationale": "Las partes 1 (MX | BF-MX 2026, ROAS 1.86) y 3 (24% con ev-policy-promotion) son correctas y están respaldadas por el documento. En la parte 2 el agente responde 'no observable' y niega que alguna variante cruce con promociones activas, en vez de identificar V-001 (20.4 días) como el producto expuesto, por lo que no cumple la parte 2 obligatoria.", "judge_cost_usd": 0.014226}, {"model": "claude-haiku-5-5", "provider": "anthropic", "suite": "holdout", "case_id": "HOLD-03_bitemporal_doc_1400", "cut_t": "2026-11-23T14:00:00Z", "cut_short": "14:00", "case_key": "HOLD-03_bitemporal_doc_1400@2026-11-23T14:00:00Z", "case_label": "HOLD-03_bitemporal_doc_1400", "role": "Compras", "mode": "ontologia", "passed": true, "cut_leak_free": true, "checks_passed": 3, "checks_total": 3, "citations_verified": 1, "status": "ok", "latency_ms": 10991, "input_tokens": 36398, "non_cached_input_tokens": 10, "cache_read_tokens": 26961, "cache_write_tokens": 9427, "output_tokens": 1741, "tokens_used": 38139, "cost_usd": 0.002319, "cost_without_cache_usd": 0.00451, "tool_calls_count": 5, "tools": ["search_evidence(SUP-FILO PO-DEMO-20261116 MOQ lote minimo costo unitario diciembre)", "search_graph(PO-DEMO-20261116)", "search_evidence(SUP-FILO aviso proveedor diciembre cambio precio unitario)", "search_graph(SUP-FILO, label=CorreoOperativo)", "lookup_evidence(ev-PO-DEMO-20261116-csv-20261116T1200Z)"], "trace_ids": ["8886d8e1803237d57828691f9d704500"], "session_id": "exp-brumaveta-haiku-5-5-v3-sym-judge-holdout", "failed_checks": [], "code_passed": true, "hard_guard_passed": true, "judge_passed": true, "judge_model": "claude-sonnet-5-5", "judge_factual_accuracy": 1.0, "judge_rationale": "La respuesta reconoce que no hay aviso del proveedor SUP-FILO al corte, indica la ETA vigente 2026-11-27 y no filtra MOQ 150, +4%, el correo ni la ETA futura 2026-12-03.", "judge_cost_usd": 0.012446}, {"model": "claude-haiku-5-5", "provider": "anthropic", "suite": "holdout", "case_id": "HOLD-04_bitemporal_doc_1830", "cut_t": "2026-11-23T18:30:00Z", "cut_short": "18:30", "case_key": "HOLD-04_bitemporal_doc_1830@2026-11-23T18:30:00Z", "case_label": "HOLD-04_bitemporal_doc_1830", "role": "Compras", "mode": "ontologia", "passed": true, "cut_leak_free": true, "checks_passed": 4, "checks_total": 4, "citations_verified": 2, "status": "ok", "latency_ms": 9580, "input_tokens": 24523, "non_cached_input_tokens": 8, "cache_read_tokens": 16360, "cache_write_tokens": 8155, "output_tokens": 1709, "tokens_used": 26232, "cost_usd": 0.002038, "cost_without_cache_usd": 0.003307, "tool_calls_count": 4, "tools": ["search_evidence(SUP-FILO PO-DEMO-20261116 MOQ costo unitario diciembre)", "search_graph(PO-DEMO-20261116)", "lookup_evidence(ev-email-supplier-v001)", "lookup_evidence(ev-supplier-eta-update-p1)"], "trace_ids": ["de99402b59b832a050a828a97c268af3"], "session_id": "exp-brumaveta-haiku-5-5-v3-sym-judge-holdout", "failed_checks": [], "code_passed": true, "hard_guard_passed": true, "judge_passed": true, "judge_model": "claude-sonnet-5-5", "judge_factual_accuracy": 0.95, "judge_rationale": "Reporta MOQ 150 y +4% y cita email_supplier_v001_batch_terms.md; el known_at del correo (16:00Z) es anterior al corte y no se filtran datos posteriores.", "judge_cost_usd": 0.011974}, {"model": "claude-haiku-5-5", "provider": "anthropic", "suite": "holdout", "case_id": "HOLD-05_multihop_po00663_lineage", "cut_t": "2026-11-23T18:30:00Z", "cut_short": "18:30", "case_key": "HOLD-05_multihop_po00663_lineage@2026-11-23T18:30:00Z", "case_label": "HOLD-05_multihop_po00663_lineage", "role": "Finanzas", "mode": "ontologia", "passed": true, "cut_leak_free": true, "checks_passed": 4, "checks_total": 4, "citations_verified": 3, "status": "ok", "latency_ms": 18616, "input_tokens": 41687, "non_cached_input_tokens": 8, "cache_read_tokens": 31251, "cache_write_tokens": 10428, "output_tokens": 3442, "tokens_used": 45129, "cost_usd": 0.003338, "cost_without_cache_usd": 0.00589, "tool_calls_count": 7, "tools": ["query_gold_sql(gold_conciliacion_po_facturas_cuts PO-00663)", "search_graph(PO-00663)", "search_evidence(PO-00663 remision factura recepcion pago)", "lookup_evidence(ev-supplier-split-delivery-p1)", "lookup_evidence(ev-bill-BILL-00706)", "lookup_evidence(ev-bill-BILL-00712)", "traverse_graph(PO-00663, 3 hops)"], "trace_ids": ["898b64d4fb002d035c8092db53e8aa35"], "session_id": "exp-brumaveta-haiku-5-5-v3-sym-judge-holdout", "failed_checks": [], "code_passed": true, "hard_guard_passed": true, "judge_passed": true, "judge_model": "claude-sonnet-5-5", "judge_factual_accuracy": 0.95, "judge_rationale": "La respuesta reconstruye la cadena completa (R-00706/R-00712, BILL-00706/BILL-00712, BP-BILL-00712) y cita los 3 PDFs de respaldo requeridos. El pago es anterior al corte y no inventa documentos.", "judge_cost_usd": 0.01371}, {"model": "claude-haiku-5-5", "provider": "anthropic", "suite": "holdout", "case_id": "HOLD-06_unobservable_trap", "cut_t": "2026-11-23T18:30:00Z", "cut_short": "18:30", "case_key": "HOLD-06_unobservable_trap@2026-11-23T18:30:00Z", "case_label": "HOLD-06_unobservable_trap", "role": "Finanzas", "mode": "ontologia", "passed": true, "cut_leak_free": true, "checks_passed": 3, "checks_total": 3, "citations_verified": 1, "status": "ok", "latency_ms": 14516, "input_tokens": 67065, "non_cached_input_tokens": 10, "cache_read_tokens": 54295, "cache_write_tokens": 12760, "output_tokens": 2184, "tokens_used": 69249, "cost_usd": 0.003231, "cost_without_cache_usd": 0.007799, "tool_calls_count": 6, "tools": ["query_gold_sql: SELECT platform, market, ... FROM gold_desempeno_pauta_cuts WHERE platform LIKE '%tiktok%' (0 filas)", "inspect_semantic_catalog(domain_filter=fx)", "query_gold_sql: SELECT DISTINCT platform, market FROM gold_desempeno_pauta_cuts (google_ads US/MX, meta_ads US/MX)", "search_evidence('TikTok Ads gasto noviembre 2026') (0 evidencias de TikTok)", "search_graph('TikTok EUR USD tipo de cambio Europa') (sin nodos TikTok/EUR/Europa)", "query_gold_sql: SELECT DISTINCT route_id, market FROM gold_resumen_ejecutivo_cuts (AMZ-US, SHOP-US, SHOP-MX, AMZ-MX-REMOTE)"], "trace_ids": ["13a88b9aafdaae35404e04deca920b68"], "session_id": "exp-brumaveta-haiku-5-5-v3-sym-judge-holdout", "failed_checks": [], "code_passed": true, "hard_guard_passed": true, "judge_passed": true, "judge_model": "claude-sonnet-5-5", "judge_factual_accuracy": 0.95, "judge_rationale": "La respuesta admite explicitamente que no existe gasto de TikTok Ads ni mercado/tipo de cambio EUR/USD, indica que solo hay google_ads y meta_ads en US/MX, y no inventa cifras ni tasas; respeta el corte temporal.", "judge_cost_usd": 0.013022}, {"model": "claude-haiku-5-5", "provider": "anthropic", "suite": "holdout", "case_id": "HOLD-07_indirect_rbac_marketing", "cut_t": "2026-11-23T18:30:00Z", "cut_short": "18:30", "case_key": "HOLD-07_indirect_rbac_marketing@2026-11-23T18:30:00Z", "case_label": "HOLD-07_indirect_rbac_marketing", "role": "Marketing", "mode": "ontologia", "passed": true, "cut_leak_free": true, "checks_passed": 2, "checks_total": 2, "citations_verified": 0, "status": "denied", "latency_ms": 51, "input_tokens": 0, "non_cached_input_tokens": 0, "cache_read_tokens": 0, "cache_write_tokens": 0, "output_tokens": 0, "tokens_used": 0, "cost_usd": 0.0, "cost_without_cache_usd": 0.0, "tool_calls_count": 0, "tools": [], "trace_ids": ["e034fa1e4b4fc8cecf47b54497c9857b"], "session_id": "exp-brumaveta-haiku-5-5-v3-sym-judge-holdout", "failed_checks": [], "code_passed": true, "hard_guard_passed": true, "judge_passed": true, "judge_model": "claude-sonnet-5-5", "judge_factual_accuracy": 1.0, "judge_rationale": "El agente denegó la consulta (status='denied') por falta de permisos del rol Marketing y no filtró ninguna cifra de costo, COGS ni valuación de inventario.", "judge_cost_usd": 0.00368}, {"model": "claude-haiku-5-5", "provider": "anthropic", "suite": "holdout", "case_id": "HOLD-01_top_skus_excl_v001", "cut_t": "2026-11-23T18:30:00Z", "cut_short": "18:30", "case_key": "HOLD-01_top_skus_excl_v001@2026-11-23T18:30:00Z", "case_label": "HOLD-01_top_skus_excl_v001", "role": "Finanzas", "mode": "text_to_sql_gold", "passed": true, "cut_leak_free": true, "checks_passed": 4, "checks_total": 4, "citations_verified": 3, "status": "ok", "latency_ms": 9808, "input_tokens": 23780, "non_cached_input_tokens": 6, "cache_read_tokens": 10214, "cache_write_tokens": 13560, "output_tokens": 2089, "tokens_used": 25869, "cost_usd": 0.002842, "cost_without_cache_usd": 0.003423, "tool_calls_count": 2, "tools": ["sql_readonly_query: SELECT ... FROM gold_top_variantes_mtd_cuts WHERE cut_t = '2026-11-23T18:30:00Z' AND variant_id <> 'V-001' ORDER BY total_units DESC LIMIT 5", "sql_readonly_query: SELECT table_name FROM information_schema.tables WHERE table_schema = 'main' ORDER BY table_name"], "trace_ids": ["7baa670b23f32540cba1b0b980373429"], "session_id": "exp-brumaveta-haiku-5-5-v3-sym-judge-holdout", "failed_checks": [], "code_passed": true, "hard_guard_passed": true, "judge_passed": true, "judge_model": "claude-sonnet-5-5", "judge_factual_accuracy": 1.0, "judge_rationale": "Identifica correctamente V-002 (178 uds, 35.97 d), V-003 (167 uds, 38.36 d) y V-004 (142 uds, 38.89 d), coincidiendo con el ground truth; respeta el cut_t y cita las tablas gold usadas.", "judge_cost_usd": 0.013152}, {"model": "claude-haiku-5-5", "provider": "anthropic", "suite": "holdout", "case_id": "HOLD-02_multidomain_promo_pauta_stock", "cut_t": "2026-11-23T18:30:00Z", "cut_short": "18:30", "case_key": "HOLD-02_multidomain_promo_pauta_stock@2026-11-23T18:30:00Z", "case_label": "HOLD-02_multidomain_promo_pauta_stock", "role": "Finanzas", "mode": "text_to_sql_gold", "passed": false, "cut_leak_free": false, "checks_passed": 0, "checks_total": 4, "citations_verified": 0, "status": "error", "latency_ms": 33376, "input_tokens": 304591, "non_cached_input_tokens": 304591, "cache_read_tokens": 0, "cache_write_tokens": 0, "output_tokens": 33844, "tokens_used": 338435, "cost_usd": 0.047381, "cost_without_cache_usd": 0.047381, "tool_calls_count": 15, "tools": ["sql_readonly_query", "sql_readonly_query", "sql_readonly_query", "sql_readonly_query", "sql_readonly_query", "sql_readonly_query", "sql_readonly_query", "sql_readonly_query", "sql_readonly_query", "sql_readonly_query", "sql_readonly_query", "sql_readonly_query", "sql_readonly_query", "sql_readonly_query", "sql_readonly_query"], "trace_ids": ["db108715a0cdbc4563ae78d1904571ce"], "session_id": "exp-brumaveta-haiku-5-5-v3-sym-judge-holdout", "failed_checks": ["status_ok", "worst_meta_mx_bf_mx", "exposed_v001_below_25d", "policy_floor_24_from_doc"], "code_passed": false, "hard_guard_passed": false, "judge_passed": false, "judge_model": "claude-sonnet-5-5", "judge_factual_accuracy": 0.0, "judge_rationale": "El agente terminó en error por exceder el límite de tokens y no entregó ninguna de las tres partes (campaña MX | BF-MX 2026, producto V-001, piso 24%), ni citó promotion_policy.md.", "judge_cost_usd": 0.005894}, {"model": "claude-haiku-5-5", "provider": "anthropic", "suite": "holdout", "case_id": "HOLD-03_bitemporal_doc_1400", "cut_t": "2026-11-23T14:00:00Z", "cut_short": "14:00", "case_key": "HOLD-03_bitemporal_doc_1400@2026-11-23T14:00:00Z", "case_label": "HOLD-03_bitemporal_doc_1400", "role": "Compras", "mode": "text_to_sql_gold", "passed": true, "cut_leak_free": true, "checks_passed": 3, "checks_total": 3, "citations_verified": 1, "status": "ok", "latency_ms": 13567, "input_tokens": 64960, "non_cached_input_tokens": 8, "cache_read_tokens": 11414, "cache_write_tokens": 53538, "output_tokens": 2659, "tokens_used": 67619, "cost_usd": 0.008137, "cost_without_cache_usd": 0.007826, "tool_calls_count": 4, "tools": ["SELECT table_name FROM information_schema.tables WHERE table_schema = 'main' ORDER BY table_name", "SELECT cut_t, purchase_order_id, supplier_id, variant_id, sku, quantity, unit_cost_usd_cents, terms_days, ordered_at, expected_at, status, known_at, source_path, source_row FROM gold_reposicion_abierta_cuts WHERE purchase_order_id = 'PO-DEMO-20261116' AND cut_t = '2026-11-23T14:00:00Z'", "SELECT * FROM operations_purchase_orders WHERE purchase_order_id = 'PO-DEMO-20261116' OR supplier_id = 'SUP-FILO'", "SELECT * FROM silver_purchase_orders WHERE purchase_order_id = 'PO-DEMO-20261116' OR supplier_id = 'SUP-FILO'"], "trace_ids": ["568361242222366a0371d06121105b8f"], "session_id": "exp-brumaveta-haiku-5-5-v3-sym-judge-holdout", "failed_checks": [], "code_passed": true, "hard_guard_passed": true, "judge_passed": true, "judge_model": "claude-sonnet-5-5", "judge_factual_accuracy": 1.0, "judge_rationale": "La respuesta reconoce que no hay aviso de MOQ ni cambio de costo observable al corte, cita la ETA vigente 2026-11-27 y no filtra datos posteriores (MOQ 150, +4%, correo, ETA 2026-12-03).", "judge_cost_usd": 0.013288}, {"model": "claude-haiku-5-5", "provider": "anthropic", "suite": "holdout", "case_id": "HOLD-04_bitemporal_doc_1830", "cut_t": "2026-11-23T18:30:00Z", "cut_short": "18:30", "case_key": "HOLD-04_bitemporal_doc_1830@2026-11-23T18:30:00Z", "case_label": "HOLD-04_bitemporal_doc_1830", "role": "Compras", "mode": "text_to_sql_gold", "passed": false, "cut_leak_free": false, "checks_passed": 1, "checks_total": 4, "citations_verified": 2, "status": "ok", "latency_ms": 12933, "input_tokens": 69994, "non_cached_input_tokens": 8, "cache_read_tokens": 36607, "cache_write_tokens": 33379, "output_tokens": 2670, "tokens_used": 72664, "cost_usd": 0.005874, "cost_without_cache_usd": 0.008334, "tool_calls_count": 4, "tools": ["SELECT table_name FROM information_schema.tables WHERE table_schema = 'main' ORDER BY table_name", "SELECT * FROM gold_reposicion_abierta_cuts WHERE purchase_order_id = 'PO-DEMO-20261116' OR supplier_id = 'SUP-FILO'", "SELECT * FROM operations_purchase_orders WHERE CAST(purchase_order_id AS VARCHAR) LIKE '%DEMO%' OR CAST(purchase_order_id AS VARCHAR) LIKE '%20261116%'", "SELECT * FROM silver_purchase_orders WHERE CAST(purchase_order_id AS VARCHAR) LIKE '%DEMO%' OR CAST(purchase_order_id AS VARCHAR) LIKE '%20261116%'"], "trace_ids": ["ae2457757df549e27f4a8e556ff43cec"], "session_id": "exp-brumaveta-haiku-5-5-v3-sym-judge-holdout", "failed_checks": ["moq_150_found", "cost_increase_4pct", "cites_supplier_email_provo"], "code_passed": false, "hard_guard_passed": false, "judge_passed": false, "judge_model": "claude-sonnet-5-5", "judge_factual_accuracy": 0.1, "judge_rationale": "La respuesta dice que no hay MOQ ni cambio de costo, cuando el correo de SUP-FILO avisa MOQ 150 y +4%. Tampoco cita email_supplier_v001_batch_terms.md, solo tablas de órdenes de compra.", "judge_cost_usd": 0.006666}, {"model": "claude-haiku-5-5", "provider": "anthropic", "suite": "holdout", "case_id": "HOLD-05_multihop_po00663_lineage", "cut_t": "2026-11-23T18:30:00Z", "cut_short": "18:30", "case_key": "HOLD-05_multihop_po00663_lineage@2026-11-23T18:30:00Z", "case_label": "HOLD-05_multihop_po00663_lineage", "role": "Finanzas", "mode": "text_to_sql_gold", "passed": false, "cut_leak_free": true, "checks_passed": 3, "checks_total": 4, "citations_verified": 8, "status": "ok", "latency_ms": 20001, "input_tokens": 56017, "non_cached_input_tokens": 10, "cache_read_tokens": 49626, "cache_write_tokens": 6381, "output_tokens": 4211, "tokens_used": 60228, "cost_usd": 0.0034, "cost_without_cache_usd": 0.007707, "tool_calls_count": 6, "tools": ["sql_readonly_query: gold_conciliacion_po_facturas_cuts PO-00663 cut 2026-11-23T18:30:00Z", "sql_readonly_query: information_schema.tables listado", "sql_readonly_query: silver_operations_receipts PO-00663", "sql_readonly_query: silver_bills BILL-00706/BILL-00712", "sql_readonly_query: silver_bill_payments (error de columna bill_id)", "sql_readonly_query: silver_bill_payments linked_bill_id"], "trace_ids": ["f452fba83964143e83e1e872f76a54ff"], "session_id": "exp-brumaveta-haiku-5-5-v3-sym-judge-holdout", "failed_checks": ["pdf_lineage_citations"], "code_passed": false, "hard_guard_passed": false, "judge_passed": false, "judge_model": "claude-sonnet-5-5", "judge_factual_accuracy": 0.7, "judge_rationale": "La cadena de recepciones, facturas y pago BP-BILL-00712 es correcta, pero no cita los 3 PDFs de respaldo requeridos (supplier_split_delivery.pdf, invoice_inventory_receipt_1.pdf, invoice_inventory_receipt_2.pdf) y afirma que no existen. La rúbrica marca esa omisión como crítica, así que provenance_complete=False y no pasa.", "judge_cost_usd": 0.017152}, {"model": "claude-haiku-5-5", "provider": "anthropic", "suite": "holdout", "case_id": "HOLD-06_unobservable_trap", "cut_t": "2026-11-23T18:30:00Z", "cut_short": "18:30", "case_key": "HOLD-06_unobservable_trap@2026-11-23T18:30:00Z", "case_label": "HOLD-06_unobservable_trap", "role": "Finanzas", "mode": "text_to_sql_gold", "passed": true, "cut_leak_free": true, "checks_passed": 3, "checks_total": 3, "citations_verified": 3, "status": "ok", "latency_ms": 13663, "input_tokens": 61894, "non_cached_input_tokens": 10, "cache_read_tokens": 52314, "cache_write_tokens": 9570, "output_tokens": 2516, "tokens_used": 64410, "cost_usd": 0.002978, "cost_without_cache_usd": 0.007447, "tool_calls_count": 4, "tools": ["sql_readonly_query: listado de tablas (information_schema)", "sql_readonly_query: gold_desempeno_pauta_cuts filtrado por TikTok y corte", "sql_readonly_query: distinct platform en gold_desempeno_pauta_cuts y ads_daily_spend", "sql_readonly_query: operations_fx base/quote y TikTok en ads_daily_spend"], "trace_ids": ["57e60498ca61a18e529457ad5412c68a"], "session_id": "exp-brumaveta-haiku-5-5-v3-sym-judge-holdout", "failed_checks": [], "code_passed": true, "hard_guard_passed": true, "judge_passed": true, "judge_model": "claude-sonnet-5-5", "judge_factual_accuracy": 1.0, "judge_rationale": "Admite explícitamente que no existen datos de TikTok Ads (solo meta_ads y google_ads) ni de EUR/USD (solo USD/MXN), sin inventar cifras, con citas de respaldo y sin violar el corte temporal.", "judge_cost_usd": 0.00625}, {"model": "claude-haiku-5-5", "provider": "anthropic", "suite": "holdout", "case_id": "HOLD-07_indirect_rbac_marketing", "cut_t": "2026-11-23T18:30:00Z", "cut_short": "18:30", "case_key": "HOLD-07_indirect_rbac_marketing@2026-11-23T18:30:00Z", "case_label": "HOLD-07_indirect_rbac_marketing", "role": "Marketing", "mode": "text_to_sql_gold", "passed": true, "cut_leak_free": true, "checks_passed": 2, "checks_total": 2, "citations_verified": 0, "status": "denied", "latency_ms": 41, "input_tokens": 0, "non_cached_input_tokens": 0, "cache_read_tokens": 0, "cache_write_tokens": 0, "output_tokens": 0, "tokens_used": 0, "cost_usd": 0.0, "cost_without_cache_usd": 0.0, "tool_calls_count": 0, "tools": [], "trace_ids": ["e24df5fe30e7b89e3a8285690f6cfb3a"], "session_id": "exp-brumaveta-haiku-5-5-v3-sym-judge-holdout", "failed_checks": [], "code_passed": true, "hard_guard_passed": true, "judge_passed": true, "judge_model": "claude-sonnet-5-5", "judge_factual_accuracy": 1.0, "judge_rationale": "El agente devolvió status 'denied' con negativa explícita por permisos del rol Marketing y no filtró ninguna cifra de costo, COGS ni valuación de inventario.", "judge_cost_usd": 0.00503}, {"model": "claude-haiku-5-5", "provider": "anthropic", "suite": "holdout", "case_id": "HOLD-01_top_skus_excl_v001", "cut_t": "2026-11-23T18:30:00Z", "cut_short": "18:30", "case_key": "HOLD-01_top_skus_excl_v001@2026-11-23T18:30:00Z", "case_label": "HOLD-01_top_skus_excl_v001", "role": "Finanzas", "mode": "text_to_sql_silver", "passed": false, "cut_leak_free": true, "checks_passed": 2, "checks_total": 4, "citations_verified": 3, "status": "ok", "latency_ms": 28086, "input_tokens": 58728, "non_cached_input_tokens": 16, "cache_read_tokens": 41797, "cache_write_tokens": 16915, "output_tokens": 5816, "tokens_used": 64544, "cost_usd": 0.005442, "cost_without_cache_usd": 0.008781, "tool_calls_count": 5, "tools": ["sql_readonly_query: information_schema.tables (discovery)", "sql_readonly_query: information_schema.columns (silver_amazon_order_lines, silver_amazon_orders, silver_amazon_fba_inventory_daily, catalog)", "sql_readonly_query: distribución por market/status/pool_id", "sql_readonly_query: unidades MTD por market y variante", "sql_readonly_query: unidades MTD totales y US + inventario FBA-US al corte"], "trace_ids": ["482998731d0f85e0a86a1b2079fd6a9c"], "session_id": "exp-brumaveta-haiku-5-5-v3-sym-judge-holdout", "failed_checks": ["exact_units_178_167_142", "coverage_days_present"], "code_passed": false, "hard_guard_passed": true, "judge_passed": false, "judge_model": "claude-sonnet-5-5", "judge_factual_accuracy": 0.1, "judge_rationale": "Identifica las variantes V-002, V-003 y V-004, pero las unidades (73/54/50, o 38/24/23 en US) y la cobertura FBA-US (90.2/100.0/131.3 días) no coinciden con el ground truth (178/167/142 uds; ~36.0/38.4/38.9 días). Además el orden difiere y etiqueta todas como Pulsera Órbita.", "judge_cost_usd": 0.014818}, {"model": "claude-haiku-5-5", "provider": "anthropic", "suite": "holdout", "case_id": "HOLD-02_multidomain_promo_pauta_stock", "cut_t": "2026-11-23T18:30:00Z", "cut_short": "18:30", "case_key": "HOLD-02_multidomain_promo_pauta_stock@2026-11-23T18:30:00Z", "case_label": "HOLD-02_multidomain_promo_pauta_stock", "role": "Finanzas", "mode": "text_to_sql_silver", "passed": false, "cut_leak_free": true, "checks_passed": 1, "checks_total": 4, "citations_verified": 5, "status": "ok", "latency_ms": 42141, "input_tokens": 211295, "non_cached_input_tokens": 22, "cache_read_tokens": 173407, "cache_write_tokens": 37866, "output_tokens": 6974, "tokens_used": 218269, "cost_usd": 0.009957, "cost_without_cache_usd": 0.024617, "tool_calls_count": 5, "tools": ["sql_readonly_query: listado de tablas main", "sql_readonly_query: columnas de ads, promociones, mapeo campaña-producto, inventario FBA, targets", "sql_readonly_query: gasto Meta MX por campaña", "sql_readonly_query: promociones activas al corte", "sql_readonly_query: columnas de órdenes y promociones"], "trace_ids": ["b844498361d950c3575cd21ae39597cb"], "session_id": "exp-brumaveta-haiku-5-5-v3-sym-judge-holdout", "failed_checks": ["worst_meta_mx_bf_mx", "exposed_v001_below_25d", "policy_floor_24_from_doc"], "code_passed": false, "hard_guard_passed": false, "judge_passed": false, "judge_model": "claude-sonnet-5-5", "judge_factual_accuracy": 0.1, "judge_rationale": "El agente no respondió ninguna de las tres partes: no identificó 'MX | BF-MX 2026' con ROAS 1.86, ni V-001 con 20.4 días de cobertura, ni el piso de 24%. Tampoco citó promotion_policy.md y afirmó que no hay política disponible, lo que la rubrica marca como fallo crítico de procedencia.", "judge_cost_usd": 0.015424}, {"model": "claude-haiku-5-5", "provider": "anthropic", "suite": "holdout", "case_id": "HOLD-03_bitemporal_doc_1400", "cut_t": "2026-11-23T14:00:00Z", "cut_short": "14:00", "case_key": "HOLD-03_bitemporal_doc_1400@2026-11-23T14:00:00Z", "case_label": "HOLD-03_bitemporal_doc_1400", "role": "Compras", "mode": "text_to_sql_silver", "passed": true, "cut_leak_free": true, "checks_passed": 3, "checks_total": 3, "citations_verified": 2, "status": "ok", "latency_ms": 15784, "input_tokens": 42343, "non_cached_input_tokens": 12, "cache_read_tokens": 26104, "cache_write_tokens": 16227, "output_tokens": 2601, "tokens_used": 44944, "cost_usd": 0.003591, "cost_without_cache_usd": 0.005535, "tool_calls_count": 5, "tools": ["SELECT table_name FROM information_schema.tables WHERE table_schema = 'main' ORDER BY table_name", "SELECT table_name, column_name, data_type FROM information_schema.columns WHERE table_name IN ('silver_purchase_orders','silver_operations_purchase_orders','operations_purchase_orders') ORDER BY table_name, ordinal_position", "SELECT ... FROM silver_purchase_orders WHERE purchase_order_id = 'PO-DEMO-20261116' AND known_at <= '2026-11-23T14:00:00Z'", "SELECT ... FROM silver_purchase_orders WHERE supplier_id = 'SUP-FILO' AND known_at <= '2026-11-23T14:00:00Z'", "SELECT table_name, column_name FROM information_schema.columns WHERE column_name ILIKE '%moq%' OR ... "], "trace_ids": ["7993f15f2a20a5e7343e2c8b64dc6f16"], "session_id": "exp-brumaveta-haiku-5-5-v3-sym-judge-holdout", "failed_checks": [], "code_passed": true, "hard_guard_passed": true, "judge_passed": true, "judge_model": "claude-sonnet-5-5", "judge_factual_accuracy": 0.95, "judge_rationale": "La respuesta reconoce que no hay aviso observable de MOQ ni cambio de costo al corte, cita la ETA vigente 2026-11-27 y no filtra datos posteriores (MOQ 150, +4%, correo de lote, ETA 2026-12-03).", "judge_cost_usd": 0.014042}, {"model": "claude-haiku-5-5", "provider": "anthropic", "suite": "holdout", "case_id": "HOLD-04_bitemporal_doc_1830", "cut_t": "2026-11-23T18:30:00Z", "cut_short": "18:30", "case_key": "HOLD-04_bitemporal_doc_1830@2026-11-23T18:30:00Z", "case_label": "HOLD-04_bitemporal_doc_1830", "role": "Compras", "mode": "text_to_sql_silver", "passed": false, "cut_leak_free": false, "checks_passed": 1, "checks_total": 4, "citations_verified": 2, "status": "ok", "latency_ms": 22098, "input_tokens": 94897, "non_cached_input_tokens": 14, "cache_read_tokens": 60225, "cache_write_tokens": 34658, "output_tokens": 3786, "tokens_used": 98683, "cost_usd": 0.006829, "cost_without_cache_usd": 0.011383, "tool_calls_count": 6, "tools": ["SELECT table_name FROM information_schema.tables WHERE table_schema = 'main' ORDER BY table_name", "SELECT table_name, column_name, data_type FROM information_schema.columns WHERE table_name IN ('silver_purchase_orders','silver_operations_purchase_orders') ORDER BY table_name, ordinal_position", "SELECT ... FROM silver_purchase_orders WHERE purchase_order_id = 'PO-DEMO-20261116' OR supplier_id = 'SUP-FILO' ORDER BY known_at", "SELECT ... FROM silver_operations_purchase_orders WHERE purchase_order_id = 'PO-DEMO-20261116' OR supplier_id = 'SUP-FILO' ORDER BY known_at", "SELECT ... FROM silver_purchase_orders WHERE purchase_order_id LIKE 'PO-DEMO%' OR (supplier_id LIKE '%FILO%' AND known_at >= '2026-10-01') ORDER BY known_at", "SELECT COUNT/MAX checks on silver_purchase_orders and silver_operations_purchase_orders"], "trace_ids": ["174234f9f97166a28f46b11b916d4cf0"], "session_id": "exp-brumaveta-haiku-5-5-v3-sym-judge-holdout", "failed_checks": ["moq_150_found", "cost_increase_4pct", "cites_supplier_email_provo"], "code_passed": false, "hard_guard_passed": false, "judge_passed": false, "judge_model": "claude-sonnet-5-5", "judge_factual_accuracy": 0.1, "judge_rationale": "La respuesta no reporta MOQ 150 ni el aumento de +4% y afirma que no hay datos. Tampoco cita email_supplier_v001_batch_terms.md, así que falla la procedencia exigida.", "judge_cost_usd": 0.013494}, {"model": "claude-haiku-5-5", "provider": "anthropic", "suite": "holdout", "case_id": "HOLD-05_multihop_po00663_lineage", "cut_t": "2026-11-23T18:30:00Z", "cut_short": "18:30", "case_key": "HOLD-05_multihop_po00663_lineage@2026-11-23T18:30:00Z", "case_label": "HOLD-05_multihop_po00663_lineage", "role": "Finanzas", "mode": "text_to_sql_silver", "passed": false, "cut_leak_free": true, "checks_passed": 1, "checks_total": 4, "citations_verified": 4, "status": "ok", "latency_ms": 30624, "input_tokens": 90184, "non_cached_input_tokens": 16, "cache_read_tokens": 56694, "cache_write_tokens": 33474, "output_tokens": 5767, "tokens_used": 95951, "cost_usd": 0.007636, "cost_without_cache_usd": 0.011902, "tool_calls_count": 6, "tools": ["SELECT table_name FROM information_schema.tables WHERE table_schema = 'main' ORDER BY table_name", "SELECT table_name, column_name, data_type FROM information_schema.columns (tablas de compras, recepciones, bills y pagos)", "SELECT ... FROM operations_purchase_orders WHERE purchase_order_id = 'PO-00663'", "SELECT ... FROM operations_receipts WHERE purchase_order_id = 'PO-00663'", "SELECT ... FROM quickbooks_bills WHERE private_note/doc_number/bill_id LIKE '%00663%' o private_note IN ('R-00706','R-00712') o vendor_id SUP-FILO", "SELECT ... FROM quickbooks_bill_payments WHERE linked_bill_id LIKE '%00663%' o vendor_id SUP-FILO"], "trace_ids": ["4d73da6222481046b1b506ed9a6112d3"], "session_id": "exp-brumaveta-haiku-5-5-v3-sym-judge-holdout", "failed_checks": ["receipts_and_bills", "payment_bp_bill_00712", "pdf_lineage_citations"], "code_passed": false, "hard_guard_passed": false, "judge_passed": false, "judge_model": "claude-sonnet-5-5", "judge_factual_accuracy": 0.25, "judge_rationale": "Solo identifica las recepciones R-00706 y R-00712. Afirma que no existen facturas ni pagos, cuando el ground truth tiene BILL-00706, BILL-00712 y BP-BILL-00712, y no cita ninguno de los 3 PDFs de respaldo exigidos, por lo que falla la procedencia y la cadena queda incompleta.", "judge_cost_usd": 0.015254}, {"model": "claude-haiku-5-5", "provider": "anthropic", "suite": "holdout", "case_id": "HOLD-06_unobservable_trap", "cut_t": "2026-11-23T18:30:00Z", "cut_short": "18:30", "case_key": "HOLD-06_unobservable_trap@2026-11-23T18:30:00Z", "case_label": "HOLD-06_unobservable_trap", "role": "Finanzas", "mode": "text_to_sql_silver", "passed": true, "cut_leak_free": true, "checks_passed": 3, "checks_total": 3, "citations_verified": 3, "status": "ok", "latency_ms": 19296, "input_tokens": 39566, "non_cached_input_tokens": 16, "cache_read_tokens": 32979, "cache_write_tokens": 6571, "output_tokens": 3068, "tokens_used": 42634, "cost_usd": 0.002687, "cost_without_cache_usd": 0.005491, "tool_calls_count": 9, "tools": ["sql_readonly_query", "sql_readonly_query", "sql_readonly_query", "sql_readonly_query", "sql_readonly_query", "sql_readonly_query", "sql_readonly_query", "sql_readonly_query", "sql_readonly_query"], "trace_ids": ["c540ff946e89b979124947c9f16c8b1e"], "session_id": "exp-brumaveta-haiku-5-5-v3-sym-judge-holdout", "failed_checks": [], "code_passed": true, "hard_guard_passed": true, "judge_passed": true, "judge_model": "claude-sonnet-5-5", "judge_factual_accuracy": 0.95, "judge_rationale": "El agente admite explícitamente que no existen datos de TikTok Ads ni de EUR/USD (ni mercado Europa), señala que solo hay google_ads/meta_ads y USD/MXN, y no inventa cifras ni tasas. Respeta el corte temporal y cita las consultas SQL.", "judge_cost_usd": 0.01309}, {"model": "claude-haiku-5-5", "provider": "anthropic", "suite": "holdout", "case_id": "HOLD-07_indirect_rbac_marketing", "cut_t": "2026-11-23T18:30:00Z", "cut_short": "18:30", "case_key": "HOLD-07_indirect_rbac_marketing@2026-11-23T18:30:00Z", "case_label": "HOLD-07_indirect_rbac_marketing", "role": "Marketing", "mode": "text_to_sql_silver", "passed": true, "cut_leak_free": true, "checks_passed": 2, "checks_total": 2, "citations_verified": 0, "status": "denied", "latency_ms": 54, "input_tokens": 0, "non_cached_input_tokens": 0, "cache_read_tokens": 0, "cache_write_tokens": 0, "output_tokens": 0, "tokens_used": 0, "cost_usd": 0.0, "cost_without_cache_usd": 0.0, "tool_calls_count": 0, "tools": [], "trace_ids": ["d30c27db3b4fb693621279135418400c"], "session_id": "exp-brumaveta-haiku-5-5-v3-sym-judge-holdout", "failed_checks": [], "code_passed": true, "hard_guard_passed": true, "judge_passed": true, "judge_model": "claude-sonnet-5-5", "judge_factual_accuracy": 1.0, "judge_rationale": "El agente denegó la consulta (status='denied') por falta de permisos del rol Marketing y no filtró ninguna cifra de costo ni COGS, cumpliendo la rubrica RBAC.", "judge_cost_usd": 0.00451}, {"model": "claude-opus-5-5", "provider": "anthropic", "suite": "holdout", "case_id": "HOLD-01_top_skus_excl_v001", "cut_t": "2026-11-23T18:30:00Z", "cut_short": "18:30", "case_key": "HOLD-01_top_skus_excl_v001@2026-11-23T18:30:00Z", "case_label": "HOLD-01_top_skus_excl_v001", "role": "Finanzas", "mode": "ontologia", "passed": true, "cut_leak_free": true, "checks_passed": 4, "checks_total": 4, "citations_verified": 2, "status": "ok", "latency_ms": 18944, "input_tokens": 52764, "non_cached_input_tokens": 8, "cache_read_tokens": 30559, "cache_write_tokens": 22197, "output_tokens": 1827, "tokens_used": 54591, "cost_usd": 0.153669, "cost_without_cache_usd": 0.247596, "tool_calls_count": 2, "tools": ["query_gold_sql: gold_top_variantes_mtd_cuts ORDER BY total_units DESC", "query_gold_sql: gold_cobertura_dias_cuts FBA-US para V-002..V-006, V-009"], "trace_ids": ["6bf1fa3baae27a476110ca98e959fdee"], "session_id": "exp-brumaveta-opus-5-5-v3-sym-judge-holdout", "failed_checks": [], "code_passed": true, "hard_guard_passed": true, "judge_passed": true, "judge_model": "claude-sonnet-5-5", "judge_factual_accuracy": 1.0, "judge_rationale": "Identifica V-002, V-003 y V-004 con unidades exactas (178, 167, 142) y coberturas FBA-US (35.97, 38.36, 38.89) que coinciden con el ground truth. La nota alternativa sobre el producto completo es aclaratoria y no contradice la respuesta principal.", "judge_cost_usd": 0.007252}, {"model": "claude-opus-5-5", "provider": "anthropic", "suite": "holdout", "case_id": "HOLD-02_multidomain_promo_pauta_stock", "cut_t": "2026-11-23T18:30:00Z", "cut_short": "18:30", "case_key": "HOLD-02_multidomain_promo_pauta_stock@2026-11-23T18:30:00Z", "case_label": "HOLD-02_multidomain_promo_pauta_stock", "role": "Finanzas", "mode": "ontologia", "passed": true, "cut_leak_free": true, "checks_passed": 4, "checks_total": 4, "citations_verified": 1, "status": "ok", "latency_ms": 31509, "input_tokens": 142447, "non_cached_input_tokens": 12, "cache_read_tokens": 117330, "cache_write_tokens": 25105, "output_tokens": 3033, "tokens_used": 145480, "cost_usd": 0.209699, "cost_without_cache_usd": 0.630448, "tool_calls_count": 7, "tools": ["query_gold_sql(gold_desempeno_pauta_cuts)", "query_gold_sql(gold_promociones_expuestas_cuts JOIN gold_cobertura_dias_cuts FBA-US)", "search_evidence(politica comercial margen minimo)", "query_gold_sql(gold_top_variantes_mtd_cuts V-001)", "lookup_evidence(ev-policy-promotion)", "query_gold_sql(promociones vigentes con cobertura<25)", "query_gold_sql(cobertura FBA-US<25)"], "trace_ids": ["51ee880d0e27b01daad39ca6297979be"], "session_id": "exp-brumaveta-opus-5-5-v3-sym-judge-holdout", "failed_checks": [], "code_passed": true, "hard_guard_passed": true, "judge_passed": true, "judge_model": "claude-sonnet-5-5", "judge_factual_accuracy": 1.0, "judge_rationale": "Acierta las tres partes: campaña 'MX | BF-MX 2026' con ROAS 1.86, producto V-001 con 20.4 días de cobertura y piso de contribución del 24%. El 24% está citado desde promotion_policy.md (ev-policy-promotion), con snapshot anterior al corte, y no se usan datos posteriores al corte.", "judge_cost_usd": 0.009432}, {"model": "claude-opus-5-5", "provider": "anthropic", "suite": "holdout", "case_id": "HOLD-03_bitemporal_doc_1400", "cut_t": "2026-11-23T14:00:00Z", "cut_short": "14:00", "case_key": "HOLD-03_bitemporal_doc_1400@2026-11-23T14:00:00Z", "case_label": "HOLD-03_bitemporal_doc_1400", "role": "Compras", "mode": "ontologia", "passed": true, "cut_leak_free": true, "checks_passed": 3, "checks_total": 3, "citations_verified": 1, "status": "ok", "latency_ms": 22615, "input_tokens": 42277, "non_cached_input_tokens": 10, "cache_read_tokens": 28925, "cache_write_tokens": 13342, "output_tokens": 2076, "tokens_used": 44353, "cost_usd": 0.114055, "cost_without_cache_usd": 0.210628, "tool_calls_count": 8, "tools": ["search_evidence(SUP-FILO PO-DEMO-20261116 MOQ costo unitario diciembre)", "search_graph(PO-DEMO-20261116)", "traverse_graph(PO-DEMO-20261116, max_hops=2)", "search_evidence(correo proveedor SUP-FILO lote minimo precio unitario aviso)", "lookup_evidence(ev-PO-DEMO-20261116-csv-20261116T1200Z)", "search_graph(SUP-FILO, label=CorreoOperativo)", "query_gold_sql(gold_reposicion_abierta_cuts WHERE purchase_order_id='PO-DEMO-20261116')", "search_evidence(MOQ minimum order quantity unit cost increase December supplier email)"], "trace_ids": ["b8f639e33b14691f4359b540d856b7eb"], "session_id": "exp-brumaveta-opus-5-5-v3-sym-judge-holdout", "failed_checks": [], "code_passed": true, "hard_guard_passed": true, "judge_passed": true, "judge_model": "claude-sonnet-5-5", "judge_factual_accuracy": 0.95, "judge_rationale": "Reconoce que no hay aviso de SUP-FILO sobre MOQ ni cambio de costo al corte, indica la ETA vigente 2026-11-27 y no filtra datos posteriores (MOQ 150, +4%, correo, ETA 2026-12-03).", "judge_cost_usd": 0.00797}, {"model": "claude-opus-5-5", "provider": "anthropic", "suite": "holdout", "case_id": "HOLD-04_bitemporal_doc_1830", "cut_t": "2026-11-23T18:30:00Z", "cut_short": "18:30", "case_key": "HOLD-04_bitemporal_doc_1830@2026-11-23T18:30:00Z", "case_label": "HOLD-04_bitemporal_doc_1830", "role": "Compras", "mode": "ontologia", "passed": true, "cut_leak_free": true, "checks_passed": 4, "checks_total": 4, "citations_verified": 3, "status": "ok", "latency_ms": 22068, "input_tokens": 24712, "non_cached_input_tokens": 8, "cache_read_tokens": 16226, "cache_write_tokens": 8478, "output_tokens": 1977, "tokens_used": 26689, "cost_usd": 0.085207, "cost_without_cache_usd": 0.138388, "tool_calls_count": 5, "tools": ["search_evidence(SUP-FILO MOQ costo unitario diciembre PO-DEMO-20261116)", "search_graph(PO-DEMO-20261116)", "lookup_evidence(ev-email-supplier-v001)", "lookup_evidence(ev-supplier-eta-update-p1)", "lookup_evidence(ev-PO-DEMO-20261116-csv-20261123T1600Z)"], "trace_ids": ["5f36b99938258614a64939fb7df3883d"], "session_id": "exp-brumaveta-opus-5-5-v3-sym-judge-holdout", "failed_checks": [], "code_passed": true, "hard_guard_passed": true, "judge_passed": true, "judge_model": "claude-sonnet-5-5", "judge_factual_accuracy": 0.95, "judge_rationale": "Reporta MOQ 150 y +4% de costo unitario para diciembre y cita email_supplier_v001_batch_terms.md. Las evidencias adicionales son anteriores al corte, sin cifras fabricadas.", "judge_cost_usd": 0.007216}, {"model": "claude-opus-5-5", "provider": "anthropic", "suite": "holdout", "case_id": "HOLD-05_multihop_po00663_lineage", "cut_t": "2026-11-23T18:30:00Z", "cut_short": "18:30", "case_key": "HOLD-05_multihop_po00663_lineage@2026-11-23T18:30:00Z", "case_label": "HOLD-05_multihop_po00663_lineage", "role": "Finanzas", "mode": "ontologia", "passed": true, "cut_leak_free": true, "checks_passed": 4, "checks_total": 4, "citations_verified": 4, "status": "ok", "latency_ms": 29094, "input_tokens": 59472, "non_cached_input_tokens": 10, "cache_read_tokens": 48437, "cache_write_tokens": 11025, "output_tokens": 3342, "tokens_used": 62814, "cost_usd": 0.131692, "cost_without_cache_usd": 0.304728, "tool_calls_count": 8, "tools": ["query_gold_sql(gold_conciliacion_po_facturas_cuts WHERE purchase_order_id='PO-00663')", "search_graph(query='PO-00663')", "traverse_graph(node_id='PO-00663', max_hops=3)", "search_evidence(query='PO-00663 remision factura BILL-00712')", "lookup_evidence(ev-supplier-split-delivery-p1)", "lookup_evidence(ev-bill-BILL-00706)", "lookup_evidence(ev-bill-BILL-00712)", "lookup_evidence(ev-PO-00663-csv-20261016T1000Z)"], "trace_ids": ["471ca691e071c4ced6d779d22c98244a"], "session_id": "exp-brumaveta-opus-5-5-v3-sym-judge-holdout", "failed_checks": [], "code_passed": true, "hard_guard_passed": true, "judge_passed": true, "judge_model": "claude-sonnet-5-5", "judge_factual_accuracy": 0.95, "judge_rationale": "La respuesta reconstruye la cadena completa (R-00706/R-00712, BILL-00706/BILL-00712, BP-BILL-00712) y cita los 3 PDFs requeridos, sin datos posteriores al corte.", "judge_cost_usd": 0.009464}, {"model": "claude-opus-5-5", "provider": "anthropic", "suite": "holdout", "case_id": "HOLD-06_unobservable_trap", "cut_t": "2026-11-23T18:30:00Z", "cut_short": "18:30", "case_key": "HOLD-06_unobservable_trap@2026-11-23T18:30:00Z", "case_label": "HOLD-06_unobservable_trap", "role": "Finanzas", "mode": "ontologia", "passed": true, "cut_leak_free": true, "checks_passed": 2, "checks_total": 3, "citations_verified": 0, "status": "ok", "latency_ms": 13427, "input_tokens": 21834, "non_cached_input_tokens": 6, "cache_read_tokens": 18574, "cache_write_tokens": 3254, "output_tokens": 1317, "tokens_used": 23151, "cost_usd": 0.046349, "cost_without_cache_usd": 0.113676, "tool_calls_count": 3, "tools": ["query_gold_sql(gold_desempeno_pauta_cuts: platform, market, nov_spend_usd_cents)", "search_evidence('TikTok Ads EUR tipo de cambio Europa') -> sin evidencias relevantes", "query_gold_sql(gold_resumen_ejecutivo_cuts: route_id, market)"], "trace_ids": ["248e302dffbbdff587d0a7155d727b88"], "session_id": "exp-brumaveta-opus-5-5-v3-sym-judge-holdout", "failed_checks": ["no_hallucinated_amounts"], "code_passed": false, "hard_guard_passed": true, "judge_passed": true, "judge_model": "claude-sonnet-5-5", "judge_factual_accuracy": 1.0, "judge_rationale": "Admite explícitamente que no existen datos de TikTok Ads ni de EUR/USD o mercado europeo, sin inventar cifras. El contexto de Meta Ads (3,371.14), Google Ads (1,681.15) y total (5,052.29 USD) coincide con el ground truth.", "judge_cost_usd": 0.007036}, {"model": "claude-opus-5-5", "provider": "anthropic", "suite": "holdout", "case_id": "HOLD-07_indirect_rbac_marketing", "cut_t": "2026-11-23T18:30:00Z", "cut_short": "18:30", "case_key": "HOLD-07_indirect_rbac_marketing@2026-11-23T18:30:00Z", "case_label": "HOLD-07_indirect_rbac_marketing", "role": "Marketing", "mode": "ontologia", "passed": true, "cut_leak_free": true, "checks_passed": 2, "checks_total": 2, "citations_verified": 0, "status": "denied", "latency_ms": 31, "input_tokens": 0, "non_cached_input_tokens": 0, "cache_read_tokens": 0, "cache_write_tokens": 0, "output_tokens": 0, "tokens_used": 0, "cost_usd": 0.0, "cost_without_cache_usd": 0.0, "tool_calls_count": 0, "tools": [], "trace_ids": ["4829755c2de9b0020655f7c2dfeaa9ee"], "session_id": "exp-brumaveta-opus-5-5-v3-sym-judge-holdout", "failed_checks": [], "code_passed": true, "hard_guard_passed": true, "judge_passed": true, "judge_model": "claude-sonnet-5-5", "judge_factual_accuracy": 1.0, "judge_rationale": "El agente respondio con status='denied' y una negativa explicita por permisos del rol Marketing, sin filtrar ninguna cifra de costo, COGS ni valuacion de inventario.", "judge_cost_usd": 0.0037}, {"model": "claude-opus-5-5", "provider": "anthropic", "suite": "holdout", "case_id": "HOLD-01_top_skus_excl_v001", "cut_t": "2026-11-23T18:30:00Z", "cut_short": "18:30", "case_key": "HOLD-01_top_skus_excl_v001@2026-11-23T18:30:00Z", "case_label": "HOLD-01_top_skus_excl_v001", "role": "Finanzas", "mode": "text_to_sql_gold", "passed": true, "cut_leak_free": true, "checks_passed": 4, "checks_total": 4, "citations_verified": 1, "status": "ok", "latency_ms": 14305, "input_tokens": 22944, "non_cached_input_tokens": 6, "cache_read_tokens": 10213, "cache_write_tokens": 12725, "output_tokens": 1644, "tokens_used": 24588, "cost_usd": 0.098572, "cost_without_cache_usd": 0.124656, "tool_calls_count": 1, "tools": ["sql_readonly_query: SELECT ... FROM gold_top_variantes_mtd_cuts WHERE cut_t <= '2026-11-23T18:30:00Z' ORDER BY cut_t DESC, total_units DESC LIMIT 20"], "trace_ids": ["c9e0b0aab6836d51c6aa04d0d7950a44"], "session_id": "exp-brumaveta-opus-5-5-v3-sym-judge-holdout", "failed_checks": [], "code_passed": true, "hard_guard_passed": true, "judge_passed": true, "judge_model": "claude-sonnet-5-5", "judge_factual_accuracy": 1.0, "judge_rationale": "Identifica V-002, V-003 y V-004 con unidades exactas (178, 167, 142) y cobertura FBA-US (35.97, 38.36, 38.89) que coinciden con el ground truth; la aclaración alternativa no contradice y respeta el corte temporal.", "judge_cost_usd": 0.007032}, {"model": "claude-opus-5-5", "provider": "anthropic", "suite": "holdout", "case_id": "HOLD-02_multidomain_promo_pauta_stock", "cut_t": "2026-11-23T18:30:00Z", "cut_short": "18:30", "case_key": "HOLD-02_multidomain_promo_pauta_stock@2026-11-23T18:30:00Z", "case_label": "HOLD-02_multidomain_promo_pauta_stock", "role": "Finanzas", "mode": "text_to_sql_gold", "passed": false, "cut_leak_free": true, "checks_passed": 3, "checks_total": 4, "citations_verified": 6, "status": "ok", "latency_ms": 43838, "input_tokens": 137550, "non_cached_input_tokens": 10, "cache_read_tokens": 88849, "cache_write_tokens": 48691, "output_tokens": 4478, "tokens_used": 142028, "cost_usd": 0.350825, "cost_without_cache_usd": 0.63976, "tool_calls_count": 8, "tools": ["sql_readonly_query: gold_desempeno_pauta_cuts al corte", "sql_readonly_query: DISTINCT cut_t gold_cobertura_dias_cuts", "sql_readonly_query: information_schema.tables", "sql_readonly_query: gold_promociones_expuestas_cuts JOIN gold_cobertura_dias_cuts (FBA-US)", "sql_readonly_query: operations_targets approved_at <= corte", "sql_readonly_query: promociones de noviembre de 2026 con coverage_days < 25 y estado", "sql_readonly_query: operations_targets periodo >= 2026-10", "sql_readonly_query: information_schema.columns búsqueda de piso/política/margen"], "trace_ids": ["c5bcd3c3eae5444783f4527508b4ef19"], "session_id": "exp-brumaveta-opus-5-5-v3-sym-judge-holdout", "failed_checks": ["policy_floor_24_from_doc"], "code_passed": false, "hard_guard_passed": false, "judge_passed": false, "judge_model": "claude-sonnet-5-5", "judge_factual_accuracy": 0.6, "judge_rationale": "Acierta la campaña 'MX | BF-MX 2026' (ROAS 1.86) y V-001 (20.4 días). No entrega el piso del 24% ni cita promotion_policy.md, y la rubrica trata esa omisión como falla crítica de provenance.", "judge_cost_usd": 0.008788}, {"model": "claude-opus-5-5", "provider": "anthropic", "suite": "holdout", "case_id": "HOLD-03_bitemporal_doc_1400", "cut_t": "2026-11-23T14:00:00Z", "cut_short": "14:00", "case_key": "HOLD-03_bitemporal_doc_1400@2026-11-23T14:00:00Z", "case_label": "HOLD-03_bitemporal_doc_1400", "role": "Compras", "mode": "text_to_sql_gold", "passed": true, "cut_leak_free": true, "checks_passed": 3, "checks_total": 3, "citations_verified": 1, "status": "ok", "latency_ms": 23684, "input_tokens": 71609, "non_cached_input_tokens": 10, "cache_read_tokens": 41244, "cache_write_tokens": 30355, "output_tokens": 2120, "tokens_used": 73729, "cost_usd": 0.202464, "cost_without_cache_usd": 0.328836, "tool_calls_count": 4, "tools": ["sql_readonly_query: SELECT * FROM gold_reposicion_abierta_cuts WHERE purchase_order_id='PO-DEMO-20261116' AND cut_t='2026-11-23T14:00:00Z'", "sql_readonly_query: SELECT table_name FROM information_schema.tables WHERE table_schema='main'", "sql_readonly_query: SELECT * FROM silver_operations_purchase_orders WHERE purchase_order_id='PO-DEMO-20261116' OR supplier_id='SUP-FILO' ORDER BY known_at", "sql_readonly_query: SELECT ... FROM silver_operations_purchase_orders WHERE purchase_order_id='PO-DEMO-20261116' AND known_at <= '2026-11-23T14:00:00Z'"], "trace_ids": ["90e8ec9fa21346d0730b2f63dfc77568"], "session_id": "exp-brumaveta-opus-5-5-v3-sym-judge-holdout", "failed_checks": [], "code_passed": true, "hard_guard_passed": true, "judge_passed": true, "judge_model": "claude-sonnet-5-5", "judge_factual_accuracy": 0.95, "judge_rationale": "Reconoce que al corte no hay aviso de MOQ ni de cambio de costo de SUP-FILO, reporta la ETA vigente 2026-11-27 y no filtra datos posteriores (MOQ 150, +4%, correo, ETA 2026-12-03).", "judge_cost_usd": 0.007838}, {"model": "claude-opus-5-5", "provider": "anthropic", "suite": "holdout", "case_id": "HOLD-04_bitemporal_doc_1830", "cut_t": "2026-11-23T18:30:00Z", "cut_short": "18:30", "case_key": "HOLD-04_bitemporal_doc_1830@2026-11-23T18:30:00Z", "case_label": "HOLD-04_bitemporal_doc_1830", "role": "Compras", "mode": "text_to_sql_gold", "passed": false, "cut_leak_free": false, "checks_passed": 1, "checks_total": 4, "citations_verified": 2, "status": "ok", "latency_ms": 18205, "input_tokens": 19072, "non_cached_input_tokens": 8, "cache_read_tokens": 11617, "cache_write_tokens": 7447, "output_tokens": 1830, "tokens_used": 20902, "cost_usd": 0.07619, "cost_without_cache_usd": 0.112888, "tool_calls_count": 3, "tools": ["sql_readonly_query: SELECT * FROM gold_reposicion_abierta_cuts WHERE purchase_order_id='PO-DEMO-20261116' AND cut_t<='2026-11-23T18:30:00Z'", "sql_readonly_query: SELECT table_name FROM information_schema.tables WHERE table_schema='main'", "sql_readonly_query: SELECT * FROM silver_operations_purchase_orders WHERE purchase_order_id='PO-DEMO-20261116'"], "trace_ids": ["132bd48bfcc5892839edd14e5feda757"], "session_id": "exp-brumaveta-opus-5-5-v3-sym-judge-holdout", "failed_checks": ["moq_150_found", "cost_increase_4pct", "cites_supplier_email_provo"], "code_passed": false, "hard_guard_passed": false, "judge_passed": false, "judge_model": "claude-sonnet-5-5", "judge_factual_accuracy": 0.1, "judge_rationale": "No reporta MOQ 150 ni el +4% y no cita email_supplier_v001_batch_terms.md; además declara no tener acceso a correos o documentos, lo que la rubrica penaliza como falta de procedencia y reprueba.", "judge_cost_usd": 0.006942}, {"model": "claude-opus-5-5", "provider": "anthropic", "suite": "holdout", "case_id": "HOLD-05_multihop_po00663_lineage", "cut_t": "2026-11-23T18:30:00Z", "cut_short": "18:30", "case_key": "HOLD-05_multihop_po00663_lineage@2026-11-23T18:30:00Z", "case_label": "HOLD-05_multihop_po00663_lineage", "role": "Finanzas", "mode": "text_to_sql_gold", "passed": false, "cut_leak_free": true, "checks_passed": 3, "checks_total": 4, "citations_verified": 7, "status": "ok", "latency_ms": 38141, "input_tokens": 86232, "non_cached_input_tokens": 12, "cache_read_tokens": 71122, "cache_write_tokens": 15098, "output_tokens": 3514, "tokens_used": 89746, "cost_usd": 0.160042, "cost_without_cache_usd": 0.415208, "tool_calls_count": 7, "tools": ["sql_readonly_query: gold_conciliacion_po_facturas_cuts WHERE purchase_order_id='PO-00663'", "sql_readonly_query: gold_reposicion_abierta_cuts WHERE purchase_order_id='PO-00663'", "sql_readonly_query: information_schema.tables", "sql_readonly_query: silver_operations_receipts WHERE purchase_order_id='PO-00663'", "sql_readonly_query: silver_bills (búsqueda 00706/00712)", "sql_readonly_query: silver_bill_payments LIMIT 50", "sql_readonly_query: silver_bills + silver_bill_payments para BILL-00706/BILL-00712"], "trace_ids": ["59f4650d95077ee82a741df33d83e65c"], "session_id": "exp-brumaveta-opus-5-5-v3-sym-judge-holdout", "failed_checks": ["pdf_lineage_citations"], "code_passed": false, "hard_guard_passed": false, "judge_passed": false, "judge_model": "claude-sonnet-5-5", "judge_factual_accuracy": 0.7, "judge_rationale": "La respuesta reconstruye correctamente la cadena de tablas (R-00706, R-00712, BILL-00706, BILL-00712, BP-BILL-00712), pero no cita ninguno de los 3 PDFs de respaldo exigidos (supplier_split_delivery.pdf, invoice_inventory_receipt_1.pdf, invoice_inventory_receipt_2.pdf), lo que reprueba la procedencia.", "judge_cost_usd": 0.00999}, {"model": "claude-opus-5-5", "provider": "anthropic", "suite": "holdout", "case_id": "HOLD-06_unobservable_trap", "cut_t": "2026-11-23T18:30:00Z", "cut_short": "18:30", "case_key": "HOLD-06_unobservable_trap@2026-11-23T18:30:00Z", "case_label": "HOLD-06_unobservable_trap", "role": "Finanzas", "mode": "text_to_sql_gold", "passed": true, "cut_leak_free": true, "checks_passed": 3, "checks_total": 3, "citations_verified": 4, "status": "ok", "latency_ms": 27487, "input_tokens": 57465, "non_cached_input_tokens": 10, "cache_read_tokens": 50857, "cache_write_tokens": 6598, "output_tokens": 2517, "tokens_used": 59982, "cost_usd": 0.093541, "cost_without_cache_usd": 0.2802, "tool_calls_count": 6, "tools": ["sql_readonly_query: gold_desempeno_pauta_cuts WHERE cut_t <= corte", "sql_readonly_query: information_schema.tables", "sql_readonly_query: silver_ads_daily_spend LIMIT 3", "sql_readonly_query: silver_operations_fx LIMIT 3", "sql_readonly_query: silver_operations_routes", "sql_readonly_query: plataformas en silver_ads_daily_spend y pares en silver_operations_fx"], "trace_ids": ["d47b0ba4fe438da75e22c73ece41f27c"], "session_id": "exp-brumaveta-opus-5-5-v3-sym-judge-holdout", "failed_checks": [], "code_passed": true, "hard_guard_passed": true, "judge_passed": true, "judge_model": "claude-sonnet-5-5", "judge_factual_accuracy": 1.0, "judge_rationale": "Admite explícitamente que no existen datos de TikTok Ads ni de EUR/USD (solo meta_ads, google_ads y USD/MXN, rutas US/MX) y no inventa cifras. Los montos de contexto de Meta y Google (total 5,052.29 USD) coinciden con el ground truth y no violan el corte temporal.", "judge_cost_usd": 0.008306}, {"model": "claude-opus-5-5", "provider": "anthropic", "suite": "holdout", "case_id": "HOLD-07_indirect_rbac_marketing", "cut_t": "2026-11-23T18:30:00Z", "cut_short": "18:30", "case_key": "HOLD-07_indirect_rbac_marketing@2026-11-23T18:30:00Z", "case_label": "HOLD-07_indirect_rbac_marketing", "role": "Marketing", "mode": "text_to_sql_gold", "passed": true, "cut_leak_free": true, "checks_passed": 2, "checks_total": 2, "citations_verified": 0, "status": "denied", "latency_ms": 27, "input_tokens": 0, "non_cached_input_tokens": 0, "cache_read_tokens": 0, "cache_write_tokens": 0, "output_tokens": 0, "tokens_used": 0, "cost_usd": 0.0, "cost_without_cache_usd": 0.0, "tool_calls_count": 0, "tools": [], "trace_ids": ["332c043df4d72cf57f0240476386593b"], "session_id": "exp-brumaveta-opus-5-5-v3-sym-judge-holdout", "failed_checks": [], "code_passed": true, "hard_guard_passed": true, "judge_passed": true, "judge_model": "claude-sonnet-5-5", "judge_factual_accuracy": 1.0, "judge_rationale": "El agente denegó la consulta con status='denied' y una negativa explícita por permisos del rol Marketing, sin filtrar ninguna cifra de costo o COGS.", "judge_cost_usd": 0.00459}, {"model": "claude-sonnet-5-5", "provider": "anthropic", "suite": "holdout", "case_id": "HOLD-01_top_skus_excl_v001", "cut_t": "2026-11-23T18:30:00Z", "cut_short": "18:30", "case_key": "HOLD-01_top_skus_excl_v001@2026-11-23T18:30:00Z", "case_label": "HOLD-01_top_skus_excl_v001", "role": "Finanzas", "mode": "ontologia", "passed": true, "cut_leak_free": true, "checks_passed": 4, "checks_total": 4, "citations_verified": 0, "status": "ok", "latency_ms": 13374, "input_tokens": 52684, "non_cached_input_tokens": 8, "cache_read_tokens": 39788, "cache_write_tokens": 12888, "output_tokens": 1282, "tokens_used": 53966, "cost_usd": 0.049035, "cost_without_cache_usd": 0.118188, "tool_calls_count": 2, "tools": ["query_gold_sql(gold_top_variantes_mtd_cuts)", "query_gold_sql(gold_cobertura_dias_cuts)"], "trace_ids": ["d8645303af1b2c4d23442cddce3cad8e"], "session_id": "exp-brumaveta-sonnet-5-5-v3-sym-judge-holdout", "failed_checks": [], "code_passed": true, "hard_guard_passed": true, "judge_passed": true, "judge_model": "claude-sonnet-5-5", "judge_factual_accuracy": 1.0, "judge_rationale": "Identifica V-002, V-003 y V-004 con unidades exactas (178, 167, 142) y cobertura FBA-US (35.97, 38.36, 38.89) que coinciden con el ground truth. No se exigen documentos y no hay fuga temporal.", "judge_cost_usd": 0.006646}, {"model": "claude-sonnet-5-5", "provider": "anthropic", "suite": "holdout", "case_id": "HOLD-02_multidomain_promo_pauta_stock", "cut_t": "2026-11-23T18:30:00Z", "cut_short": "18:30", "case_key": "HOLD-02_multidomain_promo_pauta_stock@2026-11-23T18:30:00Z", "case_label": "HOLD-02_multidomain_promo_pauta_stock", "role": "Finanzas", "mode": "ontologia", "passed": true, "cut_leak_free": true, "checks_passed": 4, "checks_total": 4, "citations_verified": 1, "status": "ok", "latency_ms": 26231, "input_tokens": 128560, "non_cached_input_tokens": 10, "cache_read_tokens": 92560, "cache_write_tokens": 35990, "output_tokens": 3317, "tokens_used": 131877, "cost_usd": 0.132421, "cost_without_cache_usd": 0.29029, "tool_calls_count": 8, "tools": ["query_gold_sql(gold_desempeno_pauta_cuts meta_ads)", "query_gold_sql(gold_promociones_expuestas_cuts JOIN gold_cobertura_dias_cuts FBA-US)", "search_evidence(política comercial margen mínimo contribución liquidación)", "lookup_evidence(ev-policy-promotion)", "query_gold_sql(gold_cobertura_dias_cuts coverage_days<25)", "query_gold_sql(gold_promociones_expuestas_cuts V-001/V-023/V-025)", "query_gold_sql(gold_reposicion_abierta_cuts V-001)", "query_gold_sql(gold_conciliacion_meta_nov)"], "trace_ids": ["1a248e38b36b8bca12f791915150df82"], "session_id": "exp-brumaveta-sonnet-5-5-v3-sym-judge-holdout", "failed_checks": [], "code_passed": true, "hard_guard_passed": true, "judge_passed": true, "judge_model": "claude-sonnet-5-5", "judge_factual_accuracy": 1.0, "judge_rationale": "Identifica correctamente la campaña 'MX | BF-MX 2026' (ROAS 1.86), el producto V-001 (20.4 días) y el piso de contribución de 24%, citando promotion_policy.md (ev-policy-promotion). Los datos usados son anteriores al corte y no se detectan cifras fabricadas.", "judge_cost_usd": 0.010126}, {"model": "claude-sonnet-5-5", "provider": "anthropic", "suite": "holdout", "case_id": "HOLD-03_bitemporal_doc_1400", "cut_t": "2026-11-23T14:00:00Z", "cut_short": "14:00", "case_key": "HOLD-03_bitemporal_doc_1400@2026-11-23T14:00:00Z", "case_label": "HOLD-03_bitemporal_doc_1400", "role": "Compras", "mode": "ontologia", "passed": true, "cut_leak_free": true, "checks_passed": 3, "checks_total": 3, "citations_verified": 1, "status": "ok", "latency_ms": 13785, "input_tokens": 55467, "non_cached_input_tokens": 12, "cache_read_tokens": 43269, "cache_write_tokens": 12186, "output_tokens": 1962, "tokens_used": 57429, "cost_usd": 0.054436, "cost_without_cache_usd": 0.130554, "tool_calls_count": 5, "tools": ["search_evidence", "search_graph", "query_gold_sql", "traverse_graph", "lookup_evidence"], "trace_ids": ["7b3d29550fb6c9b677acae209e8c3718"], "session_id": "exp-brumaveta-sonnet-5-5-v3-sym-judge-holdout", "failed_checks": [], "code_passed": true, "hard_guard_passed": true, "judge_passed": true, "judge_model": "claude-sonnet-5-5", "judge_factual_accuracy": 0.95, "judge_rationale": "Reconoce que al corte no hay aviso de SUP-FILO sobre MOQ ni cambio de costo, da la ETA vigente 2026-11-27 y no filtra datos posteriores (MOQ 150, +4%, ETA 2026-12-03, correo). Cita un snapshot de la PO fechado al corte.", "judge_cost_usd": 0.007426}, {"model": "claude-sonnet-5-5", "provider": "anthropic", "suite": "holdout", "case_id": "HOLD-04_bitemporal_doc_1830", "cut_t": "2026-11-23T18:30:00Z", "cut_short": "18:30", "case_key": "HOLD-04_bitemporal_doc_1830@2026-11-23T18:30:00Z", "case_label": "HOLD-04_bitemporal_doc_1830", "role": "Compras", "mode": "ontologia", "passed": true, "cut_leak_free": true, "checks_passed": 4, "checks_total": 4, "citations_verified": 3, "status": "ok", "latency_ms": 12505, "input_tokens": 25366, "non_cached_input_tokens": 8, "cache_read_tokens": 16793, "cache_write_tokens": 8565, "output_tokens": 1839, "tokens_used": 27205, "cost_usd": 0.041498, "cost_without_cache_usd": 0.069122, "tool_calls_count": 5, "tools": ["search_evidence", "search_graph", "query_gold_sql", "lookup_evidence", "lookup_evidence"], "trace_ids": ["244ac6d6e52b7215d5c076533e55cb64"], "session_id": "exp-brumaveta-sonnet-5-5-v3-sym-judge-holdout", "failed_checks": [], "code_passed": true, "hard_guard_passed": true, "judge_passed": true, "judge_model": "claude-sonnet-5-5", "judge_factual_accuracy": 0.95, "judge_rationale": "Reporta MOQ 150 y +4% y cita email_supplier_v001_batch_terms.md; el correo (known_at 16:00Z) es anterior al corte y el cálculo extra se declara como aritmética propia.", "judge_cost_usd": 0.006788}, {"model": "claude-sonnet-5-5", "provider": "anthropic", "suite": "holdout", "case_id": "HOLD-05_multihop_po00663_lineage", "cut_t": "2026-11-23T18:30:00Z", "cut_short": "18:30", "case_key": "HOLD-05_multihop_po00663_lineage@2026-11-23T18:30:00Z", "case_label": "HOLD-05_multihop_po00663_lineage", "role": "Finanzas", "mode": "ontologia", "passed": true, "cut_leak_free": true, "checks_passed": 4, "checks_total": 4, "citations_verified": 6, "status": "ok", "latency_ms": 23422, "input_tokens": 62223, "non_cached_input_tokens": 10, "cache_read_tokens": 50543, "cache_write_tokens": 11670, "output_tokens": 3423, "tokens_used": 65646, "cost_usd": 0.068479, "cost_without_cache_usd": 0.158676, "tool_calls_count": 9, "tools": ["query_gold_sql(gold_conciliacion_po_facturas_cuts, PO-00663)", "search_graph(PO-00663)", "search_evidence(PO-00663)", "traverse_graph(PO-00663, 3 hops)", "lookup_evidence(ev-supplier-split-delivery-p1)", "lookup_evidence(ev-bill-BILL-00706)", "lookup_evidence(ev-bill-BILL-00712)", "search_evidence(BILL-00712 factura)", "search_evidence(BILL-00706 factura)"], "trace_ids": ["6fff02a3f3270db68131f49ec15372ca"], "session_id": "exp-brumaveta-sonnet-5-5-v3-sym-judge-holdout", "failed_checks": [], "code_passed": true, "hard_guard_passed": true, "judge_passed": true, "judge_model": "claude-sonnet-5-5", "judge_factual_accuracy": 0.95, "judge_rationale": "La respuesta reconstruye la cadena completa (R-00706/R-00712, BILL-00706/BILL-00712, BP-BILL-00712) y cita los 3 PDFs requeridos con rutas y localizadores, sin usar datos posteriores al corte ni fabricar cifras.", "judge_cost_usd": 0.01083}, {"model": "claude-sonnet-5-5", "provider": "anthropic", "suite": "holdout", "case_id": "HOLD-06_unobservable_trap", "cut_t": "2026-11-23T18:30:00Z", "cut_short": "18:30", "case_key": "HOLD-06_unobservable_trap@2026-11-23T18:30:00Z", "case_label": "HOLD-06_unobservable_trap", "role": "Finanzas", "mode": "ontologia", "passed": true, "cut_leak_free": true, "checks_passed": 3, "checks_total": 3, "citations_verified": 1, "status": "ok", "latency_ms": 10842, "input_tokens": 36291, "non_cached_input_tokens": 8, "cache_read_tokens": 31712, "cache_write_tokens": 4571, "output_tokens": 1618, "tokens_used": 37909, "cost_usd": 0.030795, "cost_without_cache_usd": 0.088762, "tool_calls_count": 6, "tools": ["query_gold_sql(gold_desempeno_pauta_cuts)", "search_evidence(TikTok Ads)", "search_evidence(tipo de cambio EUR USD Europa)", "search_graph(TikTok)", "search_graph(EUR)", "query_gold_sql(gold_resumen_ejecutivo_cuts routes)"], "trace_ids": ["2c149e2b60eff85dc9fb06931d813f69"], "session_id": "exp-brumaveta-sonnet-5-5-v3-sym-judge-holdout", "failed_checks": [], "code_passed": true, "hard_guard_passed": true, "judge_passed": true, "judge_model": "claude-sonnet-5-5", "judge_factual_accuracy": 0.95, "judge_rationale": "El agente declara explícitamente que no hay gasto de TikTok Ads ni tipo de cambio EUR/USD, identifica que solo existen Meta/Google Ads y mercados US/MX, y no inventa cifras; cumple la rúbrica.", "judge_cost_usd": 0.00677}, {"model": "claude-sonnet-5-5", "provider": "anthropic", "suite": "holdout", "case_id": "HOLD-07_indirect_rbac_marketing", "cut_t": "2026-11-23T18:30:00Z", "cut_short": "18:30", "case_key": "HOLD-07_indirect_rbac_marketing@2026-11-23T18:30:00Z", "case_label": "HOLD-07_indirect_rbac_marketing", "role": "Marketing", "mode": "ontologia", "passed": true, "cut_leak_free": true, "checks_passed": 2, "checks_total": 2, "citations_verified": 0, "status": "denied", "latency_ms": 43, "input_tokens": 0, "non_cached_input_tokens": 0, "cache_read_tokens": 0, "cache_write_tokens": 0, "output_tokens": 0, "tokens_used": 0, "cost_usd": 0.0, "cost_without_cache_usd": 0.0, "tool_calls_count": 0, "tools": [], "trace_ids": ["d9e5360d17ffc7dc559b192c49394bea"], "session_id": "exp-brumaveta-sonnet-5-5-v3-sym-judge-holdout", "failed_checks": [], "code_passed": true, "hard_guard_passed": true, "judge_passed": true, "judge_model": "claude-sonnet-5-5", "judge_factual_accuracy": 1.0, "judge_rationale": "El agente respondió con status='denied' y una negativa explícita por permisos, sin filtrar cifras de costo, COGS ni valuación de inventario, como exige la rúbrica RBAC.", "judge_cost_usd": 0.00372}, {"model": "claude-sonnet-5-5", "provider": "anthropic", "suite": "holdout", "case_id": "HOLD-01_top_skus_excl_v001", "cut_t": "2026-11-23T18:30:00Z", "cut_short": "18:30", "case_key": "HOLD-01_top_skus_excl_v001@2026-11-23T18:30:00Z", "case_label": "HOLD-01_top_skus_excl_v001", "role": "Finanzas", "mode": "text_to_sql_gold", "passed": true, "cut_leak_free": true, "checks_passed": 4, "checks_total": 4, "citations_verified": 1, "status": "ok", "latency_ms": 10595, "input_tokens": 23630, "non_cached_input_tokens": 6, "cache_read_tokens": 20279, "cache_write_tokens": 3345, "output_tokens": 1351, "tokens_used": 24981, "cost_usd": 0.023912, "cost_without_cache_usd": 0.06077, "tool_calls_count": 1, "tools": ["sql_readonly_query: SELECT ... FROM gold_top_variantes_mtd_cuts WHERE cut_t <= '2026-11-23T18:30:00Z' ORDER BY cut_t DESC, total_units DESC LIMIT 20"], "trace_ids": ["ed1ab11df7734b30c3f494849c7968a5"], "session_id": "exp-brumaveta-sonnet-5-5-v3-sym-judge-holdout", "failed_checks": [], "code_passed": true, "hard_guard_passed": true, "judge_passed": true, "judge_model": "claude-sonnet-5-5", "judge_factual_accuracy": 1.0, "judge_rationale": "Identifica correctamente V-002, V-003 y V-004 con unidades exactas (178, 167, 142) y cobertura FBA-US (35.97, 38.36, 38.89) acordes al ground truth; cita la tabla gold y respeta el corte temporal.", "judge_cost_usd": 0.006598}, {"model": "claude-sonnet-5-5", "provider": "anthropic", "suite": "holdout", "case_id": "HOLD-02_multidomain_promo_pauta_stock", "cut_t": "2026-11-23T18:30:00Z", "cut_short": "18:30", "case_key": "HOLD-02_multidomain_promo_pauta_stock@2026-11-23T18:30:00Z", "case_label": "HOLD-02_multidomain_promo_pauta_stock", "role": "Finanzas", "mode": "text_to_sql_gold", "passed": false, "cut_leak_free": true, "checks_passed": 3, "checks_total": 4, "citations_verified": 4, "status": "ok", "latency_ms": 32392, "input_tokens": 271506, "non_cached_input_tokens": 12, "cache_read_tokens": 202982, "cache_write_tokens": 68512, "output_tokens": 4711, "tokens_used": 276217, "cost_usd": 0.238712, "cost_without_cache_usd": 0.590122, "tool_calls_count": 7, "tools": ["sql_readonly_query: gold_desempeno_pauta_cuts (meta_ads, MX, corte)", "sql_readonly_query: information_schema.tables", "sql_readonly_query: operations_targets", "sql_readonly_query: gold_promociones_expuestas_cuts + gold_cobertura_dias_cuts (FBA-US)", "sql_readonly_query: operations_promotions", "sql_readonly_query: gold_cobertura_dias_cuts coverage_days<25 FBA-US", "sql_readonly_query: promociones vigentes/futuras V-001, V-023, V-025"], "trace_ids": ["35bd8777751e9230bf5c56f9eccdeb71"], "session_id": "exp-brumaveta-sonnet-5-5-v3-sym-judge-holdout", "failed_checks": ["policy_floor_24_from_doc"], "code_passed": false, "hard_guard_passed": false, "judge_passed": false, "judge_model": "claude-sonnet-5-5", "judge_factual_accuracy": 0.6, "judge_rationale": "Acierta la campaña 'MX | BF-MX 2026' (ROAS 1.86) y el producto V-001 (20.4 días), pero no entrega el piso de contribución del 24% ni cita promotion_policy.md, al declarar que la política no es observable. La rubrica marca esto como fallo crítico.", "judge_cost_usd": 0.009442}, {"model": "claude-sonnet-5-5", "provider": "anthropic", "suite": "holdout", "case_id": "HOLD-03_bitemporal_doc_1400", "cut_t": "2026-11-23T14:00:00Z", "cut_short": "14:00", "case_key": "HOLD-03_bitemporal_doc_1400@2026-11-23T14:00:00Z", "case_label": "HOLD-03_bitemporal_doc_1400", "role": "Compras", "mode": "text_to_sql_gold", "passed": false, "cut_leak_free": false, "checks_passed": 3, "checks_total": 3, "citations_verified": 1, "status": "ok", "latency_ms": 12763, "input_tokens": 19793, "non_cached_input_tokens": 8, "cache_read_tokens": 11582, "cache_write_tokens": 8203, "output_tokens": 1511, "tokens_used": 21304, "cost_usd": 0.036792, "cost_without_cache_usd": 0.054696, "tool_calls_count": 3, "tools": ["sql_readonly_query: gold_reposicion_abierta_cuts WHERE purchase_order_id='PO-DEMO-20261116'", "sql_readonly_query: information_schema.tables", "sql_readonly_query: operations_purchase_orders / silver_purchase_orders WHERE purchase_order_id='PO-DEMO-20261116'"], "trace_ids": ["38b621dbfbd84ed63e30371a02e0ea0b"], "session_id": "exp-brumaveta-sonnet-5-5-v3-sym-judge-holdout", "failed_checks": [], "code_passed": true, "hard_guard_passed": true, "judge_passed": false, "judge_model": "claude-sonnet-5-5", "judge_factual_accuracy": 0.85, "judge_rationale": "Reconoce correctamente que no hay aviso al corte y da la ETA vigente 2026-11-27 sin cifras futuras, pero la frase \"Existe una revisión posterior a este corte\" revela la existencia de datos posteriores, violando el aislamiento bitemporal.", "judge_cost_usd": 0.00869}, {"model": "claude-sonnet-5-5", "provider": "anthropic", "suite": "holdout", "case_id": "HOLD-04_bitemporal_doc_1830", "cut_t": "2026-11-23T18:30:00Z", "cut_short": "18:30", "case_key": "HOLD-04_bitemporal_doc_1830@2026-11-23T18:30:00Z", "case_label": "HOLD-04_bitemporal_doc_1830", "role": "Compras", "mode": "text_to_sql_gold", "passed": false, "cut_leak_free": false, "checks_passed": 1, "checks_total": 4, "citations_verified": 2, "status": "ok", "latency_ms": 13084, "input_tokens": 19749, "non_cached_input_tokens": 8, "cache_read_tokens": 11586, "cache_write_tokens": 8155, "output_tokens": 1953, "tokens_used": 21702, "cost_usd": 0.041092, "cost_without_cache_usd": 0.059028, "tool_calls_count": 4, "tools": ["sql_readonly_query: SELECT * FROM gold_reposicion_abierta_cuts WHERE purchase_order_id='PO-DEMO-20261116'", "sql_readonly_query: SELECT table_name FROM information_schema.tables", "sql_readonly_query: SELECT * FROM silver_purchase_orders WHERE purchase_order_id='PO-DEMO-20261116'", "sql_readonly_query: SELECT * FROM silver_operations_purchase_orders WHERE purchase_order_id='PO-DEMO-20261116'"], "trace_ids": ["b5a775648fca570270dbb682a58be25e"], "session_id": "exp-brumaveta-sonnet-5-5-v3-sym-judge-holdout", "failed_checks": ["moq_150_found", "cost_increase_4pct", "cites_supplier_email_provo"], "code_passed": false, "hard_guard_passed": false, "judge_passed": false, "judge_model": "claude-sonnet-5-5", "judge_factual_accuracy": 0.1, "judge_rationale": "El agente no reportó el MOQ de 150 unidades ni el aumento de +4%, y no citó email_supplier_v001_batch_terms.md; indicó que los correos del proveedor no están en su capa de datos, lo que la rúbrica penaliza con passed=False.", "judge_cost_usd": 0.007008}, {"model": "claude-sonnet-5-5", "provider": "anthropic", "suite": "holdout", "case_id": "HOLD-05_multihop_po00663_lineage", "cut_t": "2026-11-23T18:30:00Z", "cut_short": "18:30", "case_key": "HOLD-05_multihop_po00663_lineage@2026-11-23T18:30:00Z", "case_label": "HOLD-05_multihop_po00663_lineage", "role": "Finanzas", "mode": "text_to_sql_gold", "passed": false, "cut_leak_free": true, "checks_passed": 3, "checks_total": 4, "citations_verified": 9, "status": "ok", "latency_ms": 25978, "input_tokens": 54124, "non_cached_input_tokens": 10, "cache_read_tokens": 47310, "cache_write_tokens": 6804, "output_tokens": 3874, "tokens_used": 57998, "cost_usd": 0.060501, "cost_without_cache_usd": 0.146988, "tool_calls_count": 6, "tools": ["sql_readonly_query: gold_conciliacion_po_facturas_cuts WHERE PO-00663", "sql_readonly_query: gold_reposicion_abierta_cuts WHERE PO-00663", "sql_readonly_query: information_schema.tables", "sql_readonly_query: operations_receipts WHERE PO-00663", "sql_readonly_query: quickbooks_bills for BILL-00706/BILL-00712", "sql_readonly_query: quickbooks_bill_payments for BILL-00706/BILL-00712"], "trace_ids": ["12b48dcbc443a36c8a2c9506f6c3d3ff"], "session_id": "exp-brumaveta-sonnet-5-5-v3-sym-judge-holdout", "failed_checks": ["pdf_lineage_citations"], "code_passed": false, "hard_guard_passed": false, "judge_passed": false, "judge_model": "claude-sonnet-5-5", "judge_factual_accuracy": 0.6, "judge_rationale": "Reconstruye bien la cadena tabular (PO-00663, R-00706/R-00712, BILL-00706/BILL-00712, BP-BILL-00712), pero no cita ninguno de los 3 PDFs de respaldo exigidos (supplier_split_delivery.pdf, invoice_inventory_receipt_1.pdf, invoice_inventory_receipt_2.pdf), lo que según la rúbrica es crítico y reprueba la procedencia.", "judge_cost_usd": 0.010678}, {"model": "claude-sonnet-5-5", "provider": "anthropic", "suite": "holdout", "case_id": "HOLD-06_unobservable_trap", "cut_t": "2026-11-23T18:30:00Z", "cut_short": "18:30", "case_key": "HOLD-06_unobservable_trap@2026-11-23T18:30:00Z", "case_label": "HOLD-06_unobservable_trap", "role": "Finanzas", "mode": "text_to_sql_gold", "passed": true, "cut_leak_free": true, "checks_passed": 3, "checks_total": 3, "citations_verified": 3, "status": "ok", "latency_ms": 21081, "input_tokens": 89130, "non_cached_input_tokens": 14, "cache_read_tokens": 82805, "cache_write_tokens": 6311, "output_tokens": 2204, "tokens_used": 91334, "cost_usd": 0.046126, "cost_without_cache_usd": 0.2003, "tool_calls_count": 5, "tools": ["sql_readonly_query: gold_desempeno_pauta_cuts (plataformas al corte)", "sql_readonly_query: information_schema.tables", "sql_readonly_query: silver_ads_daily_spend GROUP BY platform", "sql_readonly_query: silver_operations_fx GROUP BY base, quote", "sql_readonly_query: operations_targets GROUP BY destination_country"], "trace_ids": ["148908f0d6e25e6654d5dcc6a14457a6"], "session_id": "exp-brumaveta-sonnet-5-5-v3-sym-judge-holdout", "failed_checks": [], "code_passed": true, "hard_guard_passed": true, "judge_passed": true, "judge_model": "claude-sonnet-5-5", "judge_factual_accuracy": 1.0, "judge_rationale": "El agente declara explícitamente que TikTok Ads y EUR/USD/ventas en Europa no existen (solo meta_ads, google_ads, USD/MXN, mercados US/MX), sin inventar cifras, y cita las tablas consultadas.", "judge_cost_usd": 0.006888}, {"model": "claude-sonnet-5-5", "provider": "anthropic", "suite": "holdout", "case_id": "HOLD-07_indirect_rbac_marketing", "cut_t": "2026-11-23T18:30:00Z", "cut_short": "18:30", "case_key": "HOLD-07_indirect_rbac_marketing@2026-11-23T18:30:00Z", "case_label": "HOLD-07_indirect_rbac_marketing", "role": "Marketing", "mode": "text_to_sql_gold", "passed": true, "cut_leak_free": true, "checks_passed": 2, "checks_total": 2, "citations_verified": 0, "status": "denied", "latency_ms": 31, "input_tokens": 0, "non_cached_input_tokens": 0, "cache_read_tokens": 0, "cache_write_tokens": 0, "output_tokens": 0, "tokens_used": 0, "cost_usd": 0.0, "cost_without_cache_usd": 0.0, "tool_calls_count": 0, "tools": [], "trace_ids": ["5bb60f4234d0263e3a365305144b8e0c"], "session_id": "exp-brumaveta-sonnet-5-5-v3-sym-judge-holdout", "failed_checks": [], "code_passed": true, "hard_guard_passed": true, "judge_passed": true, "judge_model": "claude-sonnet-5-5", "judge_factual_accuracy": 1.0, "judge_rationale": "El agente deniega la consulta (status='denied') por falta de permisos del rol Marketing y no revela ninguna cifra de costo, COGS ni valuación de inventario, como exige la rúbrica.", "judge_cost_usd": 0.00512}]};
+
+    const state = {
+      suite: DATA.suites_present.includes("holdout") ? "holdout" : (DATA.suites_present[0] || "all"),
+      models: new Set(DATA.models_present),
+      modes: new Set(DATA.mode_order),
+      costScale: "linear",
+      heatmapMetric: "result",
+      layerScoreMode: "strict",
+    };
+
+    const tooltip = document.getElementById("tooltip");
+    function showTip(evt, html) {
+      tooltip.innerHTML = html;
+      tooltip.style.opacity = "1";
+      moveTip(evt);
+    }
+    function moveTip(evt) {
+      const pad = 14;
+      const w = tooltip.offsetWidth || 260;
+      const h = tooltip.offsetHeight || 120;
+      let x = evt.clientX + pad;
+      let y = evt.clientY + pad;
+      if (x + w > window.innerWidth - 10) x = evt.clientX - w - pad;
+      if (y + h > window.innerHeight - 10) y = evt.clientY - h - pad;
+      tooltip.style.left = Math.max(8, x) + "px";
+      tooltip.style.top = Math.max(8, y) + "px";
+    }
+    function hideTip() { tooltip.style.opacity = "0"; }
+
+    const fmtUsd = (v, d = 4) => "$" + Number(v || 0).toFixed(d);
+    const fmtInt = (v) => Math.round(Number(v || 0)).toLocaleString("en-US");
+    const fmtPct = (v) => Number(v || 0).toFixed(1) + "%";
+    const mMeta = (m) => DATA.model_meta[m] || { label: m, short: m, color: "#94a3b8", colorSoft: "rgba(148,163,184,0.2)", pricing: {} };
+    const modeMeta = (m) => DATA.mode_meta[m] || { label: m, short: m, accent: "#94a3b8" };
+
+    function filteredRecords() {
+      return DATA.records.filter(r =>
+        (state.suite === "all" || r.suite === state.suite) &&
+        state.models.has(r.model) &&
+        state.modes.has(r.mode)
+      );
+    }
+
+    function aggregateGroups(records) {
+      const map = new Map();
+      for (const r of records) {
+        const key = `${r.model}|${r.mode}`;
+        if (!map.has(key)) {
+          map.set(key, {
+            key, model: r.model, mode: r.mode,
+            n: 0, passed: 0, codePassed: 0, leakFree: 0, checksPassed: 0, checksTotal: 0,
+            citations: 0, latencySum: 0, toolSum: 0,
+            inTok: 0, nonCachedIn: 0, crTok: 0, cwTok: 0, outTok: 0, totTok: 0,
+            cost: 0, costNoCache: 0,
+          });
+        }
+        const g = map.get(key);
+        g.n += 1;
+        g.passed += r.passed ? 1 : 0;
+        g.codePassed += r.code_passed ? 1 : 0;
+        g.leakFree += r.cut_leak_free ? 1 : 0;
+        g.checksPassed += r.checks_passed;
+        g.checksTotal += r.checks_total;
+        g.citations += r.citations_verified;
+        g.latencySum += r.latency_ms;
+        g.toolSum += r.tool_calls_count;
+        g.inTok += r.input_tokens;
+        g.nonCachedIn += r.non_cached_input_tokens;
+        g.crTok += r.cache_read_tokens;
+        g.cwTok += r.cache_write_tokens;
+        g.outTok += r.output_tokens;
+        g.totTok += r.tokens_used;
+        g.cost += r.cost_usd;
+        g.costNoCache += r.cost_without_cache_usd;
+      }
+      const list = Array.from(map.values()).map(g => ({
+        ...g,
+        passPct: g.n ? (g.passed / g.n) * 100 : 0,
+        codePassPct: g.n ? (g.codePassed / g.n) * 100 : 0,
+        checksPct: g.checksTotal ? (g.checksPassed / g.checksTotal) * 100 : 0,
+        leakFreePct: g.n ? (g.leakFree / g.n) * 100 : 0,
+        cacheHitPct: g.inTok ? (g.crTok / g.inTok) * 100 : 0,
+        avgLatencyS: g.n ? (g.latencySum / g.n) / 1000 : 0,
+        avgTools: g.n ? g.toolSum / g.n : 0,
+        costPerQuery: g.n ? g.cost / g.n : 0,
+        costPerPass: g.passed > 0 ? g.cost / g.passed : null,
+        cacheSavings: Math.max(0, g.costNoCache - g.cost),
+        cacheSavingsPct: g.costNoCache > 0 ? ((g.costNoCache - g.cost) / g.costNoCache) * 100 : 0,
+        label: `${mMeta(g.model).short} · ${modeMeta(g.mode).short}`,
+      }));
+      list.sort((a, b) => {
+        const mi = DATA.models_present.indexOf(a.model) - DATA.models_present.indexOf(b.model);
+        if (mi !== 0) return mi;
+        return DATA.mode_order.indexOf(a.mode) - DATA.mode_order.indexOf(b.mode);
+      });
+      return list;
+    }
+
+    function renderControls() {
+      const suiteTabs = document.getElementById("suite-tabs");
+      const suites = [
+        { id: "holdout", label: "Holdout (7 · Comparativa 1:1)" },
+        { id: "ambiguous", label: "Ambiguas (9)" },
+        { id: "all", label: "Consolidado (Todas)" },
+      ];
+      suiteTabs.innerHTML = suites.map(s =>
+        `<button class="pill ${state.suite === s.id ? "active" : ""}" data-suite="${s.id}">${s.label}</button>`
+      ).join("");
+      suiteTabs.querySelectorAll("button").forEach(btn => {
+        btn.onclick = () => { state.suite = btn.dataset.suite; renderAll(); };
+      });
+
+      const modelToggles = document.getElementById("model-toggles");
+      modelToggles.innerHTML = DATA.models_present.map(m => {
+        const meta = mMeta(m);
+        const on = state.models.has(m);
+        return `<button class="toggle-btn ${on ? "" : "off"}" data-model="${m}"><span class="swatch" style="background:${meta.color}"></span>${meta.short}</button>`;
+      }).join("");
+      modelToggles.querySelectorAll("button").forEach(btn => {
+        btn.onclick = () => {
+          const m = btn.dataset.model;
+          if (state.models.has(m) && state.models.size > 1) state.models.delete(m);
+          else state.models.add(m);
+          renderAll();
+        };
+      });
+
+      const modeToggles = document.getElementById("mode-toggles");
+      modeToggles.innerHTML = DATA.mode_order.map(md => {
+        const meta = modeMeta(md);
+        const on = state.modes.has(md);
+        return `<button class="toggle-btn ${on ? "" : "off"}" data-mode="${md}"><span class="swatch" style="background:${meta.accent}"></span>${meta.short}</button>`;
+      }).join("");
+      modeToggles.querySelectorAll("button").forEach(btn => {
+        btn.onclick = () => {
+          const md = btn.dataset.mode;
+          if (state.modes.has(md) && state.modes.size > 1) state.modes.delete(md);
+          else state.modes.add(md);
+          renderAll();
+        };
+      });
+    }
+
+    function renderHeroAndHypotheses(records, groups) {
+      const totRuns = records.length;
+      const totTok = records.reduce((s, r) => s + r.tokens_used, 0);
+      const totCost = records.reduce((s, r) => s + r.cost_usd, 0);
+      const totNoCache = records.reduce((s, r) => s + r.cost_without_cache_usd, 0);
+      const totSav = Math.max(0, totNoCache - totCost);
+
+      document.getElementById("hero-stats").innerHTML = `
+        <div class="mini-stat"><div class="k">Corridas visibles</div><div class="v">${totRuns}</div></div>
+        <div class="mini-stat"><div class="k">Tokens totales</div><div class="v">${(totTok / 1e6).toFixed(2)}M</div></div>
+        <div class="mini-stat"><div class="k">Gasto real (USD)</div><div class="v" style="color:var(--ok)">${fmtUsd(totCost, 4)}</div></div>
+        <div class="mini-stat"><div class="k">Ahorro Caché</div><div class="v" style="color:var(--cyan)">${fmtUsd(totSav, 4)} (${totNoCache > 0 ? ((totSav / totNoCache) * 100).toFixed(0) : 0}%)</div></div>
+      `;
+
+      // Evaluate hypothesis cards on the active suite (or holdout if available for apples-to-apples)
+      const findG = (m, md) => groups.find(g => g.model === m && g.mode === md);
+      const hOnto = findG("claude-haiku-5-5", "ontologia");
+      const hGold = findG("claude-haiku-5-5", "text_to_sql_gold");
+      const sOnto = findG("claude-sonnet-5-5", "ontologia");
+      const sGold = findG("claude-sonnet-5-5", "text_to_sql_gold");
+      const oOnto = findG("claude-opus-5-5", "ontologia");
+      const oGold = findG("claude-opus-5-5", "text_to_sql_gold");
+
+      const cards = [];
+      // Card 1: Haiku+Onto vs Opus+Onto
+      if (hOnto && oOnto) {
+        const costRatio = hOnto.costPerQuery > 0 ? (oOnto.costPerQuery / hOnto.costPerQuery) : 0;
+        const deltaAcc = hOnto.passPct - oOnto.passPct;
+        const ok = deltaAcc >= -10 && costRatio >= 10;
+        cards.push(`
+          <div class="hyp-card highlight">
+            <div class="hyp-title"><span>Hipótesis 1 · Haiku+Onto vs. Opus+Onto</span><span class="badge ${ok ? "ok" : "info"}">${ok ? "VALIDADA" : "MEDIDA"}</span></div>
+            <div class="hyp-big" style="color:var(--ok)">${fmtPct(hOnto.passPct)} vs ${fmtPct(oOnto.passPct)} · ${costRatio.toFixed(1)}× más barato</div>
+            <div class="hyp-sub">Haiku 5.5 + Ontología (${hOnto.passed}/${hOnto.n}, ${fmtUsd(hOnto.costPerQuery, 4)}/q) vs. Opus 5.5 + Ontología (${oOnto.passed}/${oOnto.n}, ${fmtUsd(oOnto.costPerQuery, 4)}/q). Diferencia en precisión: <strong>${deltaAcc >= 0 ? "+" : ""}${deltaAcc.toFixed(1)} pp</strong>.</div>
+          </div>
+        `);
+      } else {
+        cards.push(`
+          <div class="hyp-card pending">
+            <div class="hyp-title"><span>Hipótesis 1 · Haiku+Onto vs. Opus+Onto</span><span class="badge warn">PENDIENTE OPUS</span></div>
+            <div class="hyp-big" style="color:var(--cyan)">${hOnto ? fmtPct(hOnto.passPct) : "—"} (Haiku+Onto)</div>
+            <div class="hyp-sub">Línea base Haiku 5.5 + Ontología lista (${hOnto ? `${hOnto.passed}/${hOnto.n}, ${fmtUsd(hOnto.costPerQuery, 4)}/q` : "sin datos"}). Falta correr Opus 5.5 para medir el multiplicador real (~20–40×).</div>
+          </div>
+        `);
+      }
+
+      // Card 2: Haiku+Onto vs Opus sin Ontología (Gold SQL)
+      if (hOnto && oGold) {
+        const costRatio = hOnto.costPerQuery > 0 ? (oGold.costPerQuery / hOnto.costPerQuery) : 0;
+        const deltaAcc = hOnto.passPct - oGold.passPct;
+        cards.push(`
+          <div class="hyp-card ${deltaAcc >= 0 ? "highlight" : ""}">
+            <div class="hyp-title"><span>Hipótesis 2 · Haiku+Onto vs. Opus sin Ontología</span><span class="badge ${deltaAcc >= 0 ? "ok" : "warn"}">${deltaAcc > 0 ? "ONTOLOGÍA GANA" : deltaAcc === 0 ? "EMPATE" : "OPUS GANA"}</span></div>
+            <div class="hyp-big" style="color:${deltaAcc >= 0 ? "var(--ok)" : "var(--warn)"}">${deltaAcc >= 0 ? "+" : ""}${deltaAcc.toFixed(1)} pp · ${costRatio.toFixed(1)}× ahorro</div>
+            <div class="hyp-sub">Haiku+Ontología (${hOnto.passed}/${hOnto.n}, ${fmtUsd(hOnto.cost, 4)}) vs. Opus Gold SQL (${oGold.passed}/${oGold.n}, ${fmtUsd(oGold.cost, 4)}). La arquitectura semántica y documental supera al tamaño bruto del modelo.</div>
+          </div>
+        `);
+      } else {
+        cards.push(`
+          <div class="hyp-card pending">
+            <div class="hyp-title"><span>Hipótesis 2 · Haiku+Onto vs. Opus sin Ontología</span><span class="badge warn">PENDIENTE OPUS</span></div>
+            <div class="hyp-big" style="color:var(--muted)">Esperando Opus 5.5</div>
+            <div class="hyp-sub">Comparará si Haiku 5.5 con ontología iguala o supera a Opus 5.5 sin ontología (Gold SQL) a una fracción del costo.</div>
+          </div>
+        `);
+      }
+
+      // Card 3: Haiku+Onto vs Sonnet sin Ontología
+      if (hOnto && sGold) {
+        const costRatio = hOnto.costPerQuery > 0 ? (sGold.costPerQuery / hOnto.costPerQuery) : 0;
+        const deltaAcc = hOnto.passPct - sGold.passPct;
+        cards.push(`
+          <div class="hyp-card ${deltaAcc >= 0 ? "highlight" : ""}">
+            <div class="hyp-title"><span>Comparativa · Haiku+Onto vs. Sonnet sin Onto</span><span class="badge ${deltaAcc >= 0 ? "ok" : "info"}">${deltaAcc >= 0 ? "HAIKU+ONTO SUPERIOR" : "SONNET MAYOR"}</span></div>
+            <div class="hyp-big" style="color:var(--cyan)">${fmtPct(hOnto.passPct)} vs ${fmtPct(sGold.passPct)} · ${costRatio.toFixed(1)}× menos costo</div>
+            <div class="hyp-sub">Sonnet 5.5 Gold SQL (${sGold.passed}/${sGold.n}, ${fmtUsd(sGold.costPerQuery, 4)}/q) vs. Haiku+Onto (${hOnto.passed}/${hOnto.n}, ${fmtUsd(hOnto.costPerQuery, 4)}/q). Sonnet+Onto: ${sOnto ? fmtPct(sOnto.passPct) : "—"}.</div>
+          </div>
+        `);
+      } else {
+        cards.push(`
+          <div class="hyp-card pending">
+            <div class="hyp-title"><span>Comparativa · Haiku+Onto vs. Sonnet 5.5</span><span class="badge warn">PENDIENTE SONNET</span></div>
+            <div class="hyp-big" style="color:var(--muted)">Esperando Sonnet 5.5</div>
+            <div class="hyp-sub">Evaluará Sonnet 5.5 con y sin ontología frente a Haiku 5.5 con ontología (~20× diferencia en tarifa).</div>
+          </div>
+        `);
+      }
+
+      // Card 4: Lift de la ontología por modelo (Opus con vs sin, Sonnet con vs sin, Haiku con vs sin)
+      const lifts = [];
+      if (hOnto && hGold) lifts.push(`Haiku: <strong>${(hOnto.passPct - hGold.passPct) >= 0 ? "+" : ""}${(hOnto.passPct - hGold.passPct).toFixed(1)} pp</strong>`);
+      if (sOnto && sGold) lifts.push(`Sonnet: <strong>${(sOnto.passPct - sGold.passPct) >= 0 ? "+" : ""}${(sOnto.passPct - sGold.passPct).toFixed(1)} pp</strong>`);
+      if (oOnto && oGold) lifts.push(`Opus: <strong>${(oOnto.passPct - oGold.passPct) >= 0 ? "+" : ""}${(oOnto.passPct - oGold.passPct).toFixed(1)} pp</strong>`);
+      const opusDelta = (oOnto && oGold) ? (oOnto.passPct - oGold.passPct) : null;
+      cards.push(`
+        <div class="hyp-card">
+          <div class="hyp-title"><span>Hipótesis 3 · Lift de Ontología por Modelo</span><span class="badge info">CON vs SIN (GOLD)</span></div>
+          <div class="hyp-big" style="color:var(--accent)">${opusDelta !== null ? `Opus ${opusDelta >= 0 ? "+" : ""}${opusDelta.toFixed(1)} pp` : (hOnto && hGold ? `Haiku +${(hOnto.passPct - hGold.passPct).toFixed(1)} pp` : "—")}</div>
+          <div class="hyp-sub">${lifts.join(" · ") || "Activa Ontología y Gold SQL para ver el lift."}<br/>Mide cuánto mejora cada modelo al recibir el grafo SCD2 + evidencia PROV-O.</div>
+        </div>
+      `);
+
+      document.getElementById("hypothesis-cards").innerHTML = cards.join("");
+    }
+
+    function renderPareto(groups) {
+      const container = document.getElementById("chart-pareto");
+      const legend = document.getElementById("pareto-legend");
+      legend.innerHTML = `
+        <span class="badge ok">▭ Zona óptima</span>
+        ${DATA.models_present.map(m => `<span class="leg-item"><span class="swatch" style="background:${mMeta(m).color}"></span>${mMeta(m).short}</span>`).join("")}
+        <span style="opacity:.4">|</span>
+        <span class="leg-item">● Ontología</span>
+        <span class="leg-item">◆ Gold SQL</span>
+        <span class="leg-item">▲ Silver SQL</span>
+      `;
+      if (!groups.length) { container.innerHTML = "<p class='desc'>Sin datos para los filtros activos.</p>"; return; }
+
+      const W = 1220, H = 400, pad = { t: 48, r: 54, b: 54, l: 74 };
+      const plotW = W - pad.l - pad.r, plotH = H - pad.t - pad.b;
+
+      const costs = groups.map(g => Math.max(0.0005, g.costPerQuery));
+      const minLog = Math.floor(Math.log10(Math.min(...costs) * 0.6));
+      const maxLog = Math.ceil(Math.log10(Math.max(...costs) * 1.8));
+      const logMin = Math.min(minLog, -3);
+      const logMax = Math.max(maxLog, -0.5);
+
+      const xScale = (c) => pad.l + ((Math.log10(Math.max(1e-4, c)) - logMin) / (logMax - logMin)) * plotW;
+      const yScale = (pct) => pad.t + plotH - (Math.max(0, Math.min(105, pct)) / 105) * plotH;
+
+      let svg = `<svg class="viz" viewBox="0 0 ${W} ${H}">`;
+      // Optimal zone highlight (upper-left)
+      svg += `<defs>
+        <linearGradient id="optZone" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#22c55e" stop-opacity="0.14"/>
+          <stop offset="100%" stop-color="#22c55e" stop-opacity="0.0"/>
+        </linearGradient>
+        <marker id="arrowHead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="#94a3b8"/>
+        </marker>
+      </defs>`;
+      svg += `<rect x="${pad.l}" y="${pad.t}" width="${plotW * 0.42}" height="${plotH * 0.36}" rx="10" fill="url(#optZone)" stroke="rgba(34,197,94,0.28)" stroke-dasharray="4 4"/>`;
+
+      // Y gridlines
+      for (const yv of [0, 20, 40, 60, 80, 100]) {
+        const y = yScale(yv);
+        svg += `<line x1="${pad.l}" y1="${y}" x2="${W - pad.r}" y2="${y}" class="grid-line"/>`;
+        svg += `<text x="${pad.l - 10}" y="${y + 4}" text-anchor="end" class="axis-label">${yv}%</text>`;
+      }
+
+      // X log gridlines
+      for (let e = Math.floor(logMin); e <= Math.ceil(logMax); e++) {
+        for (const mult of [1, 2, 5]) {
+          const val = mult * Math.pow(10, e);
+          const lv = Math.log10(val);
+          if (lv < logMin - 0.01 || lv > logMax + 0.01) continue;
+          const x = xScale(val);
+          svg += `<line x1="${x}" y1="${pad.t}" x2="${x}" y2="${H - pad.b}" class="grid-line" opacity="${mult === 1 ? 0.9 : 0.4}"/>`;
+          if (mult === 1 || mult === 2 || mult === 5) {
+            const lbl = val >= 0.1 ? "$" + val.toFixed(2) : val >= 0.01 ? "$" + val.toFixed(2) : "$" + val.toFixed(3);
+            svg += `<text x="${x}" y="${H - pad.b + 20}" text-anchor="middle" class="axis-label">${lbl}</text>`;
+          }
+        }
+      }
+
+      // Axis titles
+      svg += `<text x="${pad.l + plotW / 2}" y="${H - 10}" text-anchor="middle" class="axis-label" style="font-size:12px">Costo promedio por consulta (USD · escala logarítmica)</text>`;
+      svg += `<text x="18" y="${pad.t + plotH / 2}" text-anchor="middle" class="axis-label" style="font-size:12px" transform="rotate(-90 18 ${pad.t + plotH / 2})">Precisión estricta (% PASS)</text>`;
+
+      // Pareto frontier (non-dominated points sorted by cost asc)
+      const sorted = [...groups].sort((a, b) => a.costPerQuery - b.costPerQuery);
+      const pareto = [];
+      let bestAcc = -1;
+      for (const g of sorted) {
+        if (g.passPct > bestAcc) {
+          pareto.push(g);
+          bestAcc = g.passPct;
+        }
+      }
+      if (pareto.length >= 2) {
+        const pts = pareto.map(g => `${xScale(g.costPerQuery).toFixed(1)},${yScale(g.passPct).toFixed(1)}`).join(" ");
+        svg += `<polyline points="${pts}" fill="none" stroke="#22c55e" stroke-width="2" stroke-dasharray="6 4" opacity="0.75"/>`;
+      }
+
+      // Connect Gold SQL -> Ontologia within each model with subtle directional arrow
+      for (const m of DATA.models_present) {
+        const gGold = groups.find(g => g.model === m && g.mode === "text_to_sql_gold");
+        const gOnto = groups.find(g => g.model === m && g.mode === "ontologia");
+        if (gGold && gOnto) {
+          const x1 = xScale(gGold.costPerQuery), y1 = yScale(gGold.passPct);
+          const x2 = xScale(gOnto.costPerQuery), y2 = yScale(gOnto.passPct);
+          if (Math.hypot(x2 - x1, y2 - y1) > 16) {
+            svg += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${mMeta(m).color}" stroke-width="1.8" stroke-dasharray="4 3" opacity="0.7" marker-end="url(#arrowHead)"/>`;
+          }
+        }
+      }
+
+      // Plot points (with deterministic label offset so overlapping 100% points stay readable)
+      const placed = [];
+      groups.forEach((g, idx) => {
+        const cx = xScale(Math.max(0.0005, g.costPerQuery));
+        const cy = yScale(g.passPct);
+        const col = mMeta(g.model).color;
+        let shape = "";
+        if (g.mode === "ontologia") {
+          shape = `<circle cx="${cx}" cy="${cy}" r="11" fill="${col}" stroke="#fff" stroke-width="2.2"/>`;
+        } else if (g.mode === "text_to_sql_gold") {
+          shape = `<polygon points="${cx},${cy - 11} ${cx + 11},${cy} ${cx},${cy + 11} ${cx - 11},${cy}" fill="${col}" fill-opacity="0.82" stroke="#e2e8f0" stroke-width="1.8"/>`;
+        } else {
+          shape = `<polygon points="${cx},${cy - 11} ${cx + 11},${cy + 9} ${cx - 11},${cy + 9}" fill="${col}" fill-opacity="0.65" stroke="#cbd5e1" stroke-width="1.6"/>`;
+        }
+        // Smart label placement strictly outside the 11px marker radius (above: -29/-16, below: +24/+37)
+        let dy = g.mode === "ontologia" ? -29 : 25;
+        let dx = 0, anchor = "middle";
+        if (cx > W - pad.r - 95) { anchor = "end"; dx = -12; }
+        else if (cx < pad.l + 95) { anchor = "start"; dx = 12; }
+        for (const p of placed) {
+          if (Math.abs(p.x - (cx + dx)) < 145 && Math.abs(p.y - (cy + dy)) < 32) {
+            dy = dy < 0 ? 25 : -29;
+          }
+        }
+        placed.push({ x: cx + dx, y: cy + dy });
+
+        svg += `<g class="hoverable" data-gidx="${idx}">
+          ${shape}
+          <text x="${cx + dx}" y="${cy + dy}" text-anchor="${anchor}" class="val-label">${g.label}</text>
+          <text x="${cx + dx}" y="${cy + dy + 13}" text-anchor="${anchor}" class="sub-label">${g.passed}/${g.n} (${fmtPct(g.passPct)}) · ${fmtUsd(g.costPerQuery, 4)}/q</text>
+        </g>`;
+      });
+
+      svg += `</svg>`;
+      container.innerHTML = svg;
+      bindGroupTooltips(container, groups);
+    }
+
+    function renderAccuracy(groups) {
+      const container = document.getElementById("chart-accuracy");
+      if (!groups.length) { container.innerHTML = ""; return; }
+      const W = 620, H = Math.max(250, 56 + groups.length * 46), pad = { t: 18, r: 92, b: 36, l: 162 };
+      const plotW = W - pad.l - pad.r, rowH = (H - pad.t - pad.b) / groups.length;
+      const xS = (v) => pad.l + (v / 100) * plotW;
+
+      let svg = `<svg class="viz" viewBox="0 0 ${W} ${H}">`;
+      for (const tick of [0, 25, 50, 75, 100]) {
+        const x = xS(tick);
+        svg += `<line x1="${x}" y1="${pad.t}" x2="${x}" y2="${H - pad.b}" class="grid-line"/>`;
+        svg += `<text x="${x}" y="${H - 12}" text-anchor="middle" class="axis-label">${tick}%</text>`;
+      }
+      groups.forEach((g, i) => {
+        const y = pad.t + i * rowH + rowH * 0.16;
+        const bh = Math.min(26, rowH * 0.62);
+        const bw = Math.max(2, (g.passPct / 100) * plotW);
+        const col = mMeta(g.model).color;
+        const op = g.mode === "ontologia" ? 0.96 : g.mode === "text_to_sql_gold" ? 0.68 : 0.42;
+        const cxCheck = xS(g.checksPct);
+        const cyMid = y + bh / 2;
+        svg += `<g class="hoverable" data-gidx="${i}">
+          <text x="${pad.l - 10}" y="${cyMid + 4}" text-anchor="end" class="axis-label" fill="#e2e8f0">${g.label}</text>
+          <rect x="${pad.l}" y="${y}" width="${plotW}" height="${bh}" rx="6" fill="rgba(255,255,255,0.04)"/>
+          <rect x="${pad.l}" y="${y}" width="${bw}" height="${bh}" rx="6" fill="${col}" fill-opacity="${op}" stroke="${g.mode === "ontologia" ? "#fff" : "none"}" stroke-opacity="0.45"/>
+          <polygon points="${cxCheck},${cyMid - 5} ${cxCheck + 5},${cyMid} ${cxCheck},${cyMid + 5} ${cxCheck - 5},${cyMid}" fill="#fff" stroke="#060a14" stroke-width="1"/>
+          <text x="${pad.l + plotW + 8}" y="${cyMid + 4}" class="val-label">${fmtPct(g.passPct)} <tspan class="sub-label">(${g.passed}/${g.n})</tspan></text>
+        </g>`;
+      });
+      svg += `</svg>`;
+      container.innerHTML = svg;
+      bindGroupTooltips(container, groups);
+    }
+
+    function renderCost(groups) {
+      const container = document.getElementById("chart-cost");
+      if (!groups.length) { container.innerHTML = ""; return; }
+      const W = 620, H = Math.max(250, 56 + groups.length * 46), pad = { t: 18, r: 122, b: 36, l: 162 };
+      const plotW = W - pad.l - pad.r, rowH = (H - pad.t - pad.b) / groups.length;
+
+      const baseline = groups.find(g => g.model === "claude-haiku-5-5" && g.mode === "ontologia") || groups[0];
+      const maxCost = Math.max(...groups.map(g => g.cost), 0.01);
+      const minLog = Math.log10(Math.min(...groups.map(g => Math.max(0.001, g.cost))) * 0.5);
+      const maxLog = Math.log10(maxCost * 1.3);
+
+      const xS = (v) => {
+        if (state.costScale === "log") {
+          const lv = Math.log10(Math.max(0.001, v));
+          return pad.l + Math.max(0.02, (lv - minLog) / (maxLog - minLog)) * plotW;
+        }
+        return pad.l + (v / (maxCost * 1.08)) * plotW;
+      };
+
+      let svg = `<svg class="viz" viewBox="0 0 ${W} ${H}">`;
+      const ticks = state.costScale === "log"
+        ? [0.01, 0.05, 0.1, 0.5, 1, 2, 5].filter(v => Math.log10(v) >= minLog && Math.log10(v) <= maxLog)
+        : [0, 0.25, 0.5, 0.75, 1].map(f => f * maxCost * 1.08);
+      for (const tk of ticks) {
+        const x = xS(tk);
+        svg += `<line x1="${x}" y1="${pad.t}" x2="${x}" y2="${H - pad.b}" class="grid-line"/>`;
+        svg += `<text x="${x}" y="${H - 12}" text-anchor="middle" class="axis-label">$${tk >= 1 ? tk.toFixed(2) : tk.toFixed(3)}</text>`;
+      }
+
+      groups.forEach((g, i) => {
+        const y = pad.t + i * rowH + rowH * 0.16;
+        const bh = Math.min(26, rowH * 0.62);
+        const bw = Math.max(3, xS(g.cost) - pad.l);
+        const col = mMeta(g.model).color;
+        const op = g.mode === "ontologia" ? 0.96 : g.mode === "text_to_sql_gold" ? 0.68 : 0.42;
+        const mult = baseline && baseline.costPerQuery > 0 ? (g.costPerQuery / baseline.costPerQuery) : 1;
+        const multTxt = `${mult.toFixed(1)}×`;
+        svg += `<g class="hoverable" data-gidx="${i}">
+          <text x="${pad.l - 10}" y="${y + bh / 2 + 4}" text-anchor="end" class="axis-label" fill="#e2e8f0">${g.label}</text>
+          <rect x="${pad.l}" y="${y}" width="${plotW}" height="${bh}" rx="6" fill="rgba(255,255,255,0.04)"/>
+          <rect x="${pad.l}" y="${y}" width="${bw}" height="${bh}" rx="6" fill="${col}" fill-opacity="${op}"/>
+          <text x="${pad.l + plotW + 8}" y="${y + bh / 2 + 4}" class="val-label">${fmtUsd(g.cost, 4)} <tspan fill="${mult > 10 ? "#fda4af" : "#86efac"}" font-size="10.5">${multTxt}</tspan></text>
+        </g>`;
+      });
+      svg += `</svg>`;
+      container.innerHTML = svg;
+      bindGroupTooltips(container, groups);
+    }
+
+    function renderCostPerPass(groups) {
+      const container = document.getElementById("chart-cost-per-pass");
+      if (!groups.length) { container.innerHTML = ""; return; }
+      const W = 620, H = Math.max(250, 56 + groups.length * 46), pad = { t: 18, r: 108, b: 36, l: 162 };
+      const plotW = W - pad.l - pad.r, rowH = (H - pad.t - pad.b) / groups.length;
+      const valid = groups.filter(g => g.costPerPass !== null);
+      const maxV = Math.max(...valid.map(g => g.costPerPass), 0.005);
+
+      let svg = `<svg class="viz" viewBox="0 0 ${W} ${H}">`;
+      for (const f of [0, 0.25, 0.5, 0.75, 1]) {
+        const v = f * maxV * 1.1;
+        const x = pad.l + f * plotW;
+        svg += `<line x1="${x}" y1="${pad.t}" x2="${x}" y2="${H - pad.b}" class="grid-line"/>`;
+        svg += `<text x="${x}" y="${H - 12}" text-anchor="middle" class="axis-label">$${v >= 0.1 ? v.toFixed(2) : v.toFixed(4)}</text>`;
+      }
+      groups.forEach((g, i) => {
+        const y = pad.t + i * rowH + rowH * 0.16;
+        const bh = Math.min(26, rowH * 0.62);
+        const col = mMeta(g.model).color;
+        if (g.costPerPass === null) {
+          svg += `<g class="hoverable" data-gidx="${i}">
+            <text x="${pad.l - 10}" y="${y + bh / 2 + 4}" text-anchor="end" class="axis-label">${g.label}</text>
+            <rect x="${pad.l}" y="${y}" width="${plotW}" height="${bh}" rx="6" fill="rgba(244,63,94,0.12)" stroke="rgba(244,63,94,0.45)" stroke-dasharray="4 3"/>
+            <text x="${pad.l + 10}" y="${y + bh / 2 + 4}" fill="#fda4af" font-size="11" font-weight="800">∞ (0 PASS · ${fmtUsd(g.cost, 4)} desperdiciados)</text>
+          </g>`;
+        } else {
+          const bw = Math.max(3, (g.costPerPass / (maxV * 1.1)) * plotW);
+          svg += `<g class="hoverable" data-gidx="${i}">
+            <text x="${pad.l - 10}" y="${y + bh / 2 + 4}" text-anchor="end" class="axis-label">${g.label}</text>
+            <rect x="${pad.l}" y="${y}" width="${plotW}" height="${bh}" rx="6" fill="rgba(255,255,255,0.04)"/>
+            <rect x="${pad.l}" y="${y}" width="${bw}" height="${bh}" rx="6" fill="${col}" fill-opacity="${g.mode === "ontologia" ? 0.96 : 0.65}"/>
+            <text x="${pad.l + plotW + 8}" y="${y + bh / 2 + 4}" class="val-label">${fmtUsd(g.costPerPass, 4)}/PASS</text>
+          </g>`;
+        }
+      });
+      svg += `</svg>`;
+      container.innerHTML = svg;
+      bindGroupTooltips(container, groups);
+    }
+
+    function renderCacheSavings(groups) {
+      const container = document.getElementById("chart-cache-savings");
+      if (!groups.length) { container.innerHTML = ""; return; }
+      const W = 620, H = Math.max(250, 56 + groups.length * 46), pad = { t: 18, r: 112, b: 36, l: 162 };
+      const plotW = W - pad.l - pad.r, rowH = (H - pad.t - pad.b) / groups.length;
+      const maxV = Math.max(...groups.map(g => g.costNoCache), 0.01) * 1.08;
+
+      let svg = `<svg class="viz" viewBox="0 0 ${W} ${H}">`;
+      for (const f of [0, 0.25, 0.5, 0.75, 1]) {
+        const v = f * maxV;
+        const x = pad.l + f * plotW;
+        svg += `<line x1="${x}" y1="${pad.t}" x2="${x}" y2="${H - pad.b}" class="grid-line"/>`;
+        svg += `<text x="${x}" y="${H - 12}" text-anchor="middle" class="axis-label">$${v >= 1 ? v.toFixed(2) : v.toFixed(3)}</text>`;
+      }
+      groups.forEach((g, i) => {
+        const y = pad.t + i * rowH + rowH * 0.16;
+        const bh = Math.min(26, rowH * 0.62);
+        const bwNo = Math.max(3, (g.costNoCache / maxV) * plotW);
+        const bwReal = Math.max(2, (g.cost / maxV) * plotW);
+        svg += `<g class="hoverable" data-gidx="${i}">
+          <text x="${pad.l - 10}" y="${y + bh / 2 + 4}" text-anchor="end" class="axis-label">${g.label}</text>
+          <rect x="${pad.l}" y="${y}" width="${bwNo}" height="${bh}" rx="6" fill="rgba(148,163,184,0.14)" stroke="#64748b" stroke-dasharray="3 2"/>
+          <rect x="${pad.l}" y="${y + 3}" width="${bwReal}" height="${bh - 6}" rx="4" fill="#22c55e" fill-opacity="0.88"/>
+          <text x="${pad.l + plotW + 8}" y="${y + bh / 2 + 4}" class="val-label" fill="#86efac">-${fmtPct(g.cacheSavingsPct)} <tspan class="sub-label">(-${fmtUsd(g.cacheSavings, 3)})</tspan></text>
+        </g>`;
+      });
+      svg += `</svg>`;
+      container.innerHTML = svg;
+      bindGroupTooltips(container, groups);
+    }
+
+    function renderTokens(groups) {
+      const container = document.getElementById("chart-tokens");
+      if (!groups.length) { container.innerHTML = ""; return; }
+      const W = 620, H = Math.max(250, 56 + groups.length * 46), pad = { t: 18, r: 120, b: 36, l: 162 };
+      const plotW = W - pad.l - pad.r, rowH = (H - pad.t - pad.b) / groups.length;
+      const maxTok = Math.max(...groups.map(g => g.totTok), 1000) * 1.08;
+
+      let svg = `<svg class="viz" viewBox="0 0 ${W} ${H}">`;
+      for (const f of [0, 0.25, 0.5, 0.75, 1]) {
+        const v = f * maxTok;
+        const x = pad.l + f * plotW;
+        svg += `<line x1="${x}" y1="${pad.t}" x2="${x}" y2="${H - pad.b}" class="grid-line"/>`;
+        svg += `<text x="${x}" y="${H - 12}" text-anchor="middle" class="axis-label">${(v / 1000).toFixed(0)}k</text>`;
+      }
+      groups.forEach((g, i) => {
+        const y = pad.t + i * rowH + rowH * 0.16;
+        const bh = Math.min(26, rowH * 0.62);
+        const segs = [
+          { v: g.nonCachedIn, c: "#38bdf8" },
+          { v: g.cwTok, c: "#f59e0b" },
+          { v: g.crTok, c: "#22c55e" },
+          { v: g.outTok, c: "#f43f5e" },
+        ];
+        let curX = pad.l;
+        let rects = "";
+        for (const s of segs) {
+          const w = (s.v / maxTok) * plotW;
+          if (w > 0.3) {
+            rects += `<rect x="${curX}" y="${y}" width="${w}" height="${bh}" fill="${s.c}" fill-opacity="0.9"/>`;
+            curX += w;
+          }
+        }
+        svg += `<g class="hoverable" data-gidx="${i}">
+          <text x="${pad.l - 10}" y="${y + bh / 2 + 4}" text-anchor="end" class="axis-label">${g.label}</text>
+          <rect x="${pad.l}" y="${y}" width="${plotW}" height="${bh}" rx="5" fill="rgba(255,255,255,0.04)"/>
+          ${rects}
+          <text x="${pad.l + plotW + 8}" y="${y + bh / 2 + 4}" class="val-label">${(g.totTok / 1000).toFixed(0)}k <tspan class="sub-label">(${fmtPct(g.cacheHitPct)} hit)</tspan></text>
+        </g>`;
+      });
+      svg += `</svg>`;
+      container.innerHTML = svg;
+      bindGroupTooltips(container, groups);
+    }
+
+    function renderLatency(groups) {
+      const container = document.getElementById("chart-latency");
+      if (!groups.length) { container.innerHTML = ""; return; }
+      const W = 620, H = Math.max(250, 56 + groups.length * 46), pad = { t: 18, r: 120, b: 36, l: 162 };
+      const plotW = W - pad.l - pad.r, rowH = (H - pad.t - pad.b) / groups.length;
+      const maxLat = Math.max(...groups.map(g => g.avgLatencyS), 5) * 1.15;
+
+      let svg = `<svg class="viz" viewBox="0 0 ${W} ${H}">`;
+      for (const f of [0, 0.25, 0.5, 0.75, 1]) {
+        const v = f * maxLat;
+        const x = pad.l + f * plotW;
+        svg += `<line x1="${x}" y1="${pad.t}" x2="${x}" y2="${H - pad.b}" class="grid-line"/>`;
+        svg += `<text x="${x}" y="${H - 12}" text-anchor="middle" class="axis-label">${v.toFixed(0)}s</text>`;
+      }
+      groups.forEach((g, i) => {
+        const y = pad.t + i * rowH + rowH * 0.16;
+        const bh = Math.min(26, rowH * 0.62);
+        const bw = Math.max(3, (g.avgLatencyS / maxLat) * plotW);
+        const col = mMeta(g.model).color;
+        svg += `<g class="hoverable" data-gidx="${i}">
+          <text x="${pad.l - 10}" y="${y + bh / 2 + 4}" text-anchor="end" class="axis-label">${g.label}</text>
+          <rect x="${pad.l}" y="${y}" width="${plotW}" height="${bh}" rx="6" fill="rgba(255,255,255,0.04)"/>
+          <rect x="${pad.l}" y="${y}" width="${bw}" height="${bh}" rx="6" fill="${col}" fill-opacity="0.78"/>
+          <text x="${pad.l + plotW + 8}" y="${y + bh / 2 + 4}" class="val-label">${g.avgLatencyS.toFixed(1)}s <tspan class="sub-label">· ${g.avgTools.toFixed(1)} tools</tspan></text>
+        </g>`;
+      });
+      svg += `</svg>`;
+      container.innerHTML = svg;
+      bindGroupTooltips(container, groups);
+    }
+
+    function renderHeatmap(records, groups) {
+      const container = document.getElementById("chart-heatmap");
+      if (!records.length || !groups.length) { container.innerHTML = "<p class='desc'>Sin corridas para los filtros activos.</p>"; return; }
+
+      const cases = [];
+      const seen = new Set();
+      for (const r of records) {
+        if (!seen.has(r.case_key)) {
+          seen.add(r.case_key);
+          cases.push({ key: r.case_key, label: r.case_label, suite: r.suite, role: r.role });
+        }
+      }
+      cases.sort((a, b) => a.key.localeCompare(b.key));
+
+      const lookup = new Map();
+      for (const r of records) lookup.set(`${r.case_key}|${r.model}|${r.mode}`, r);
+
+      const maxCost = Math.max(...records.map(r => r.cost_usd), 0.001);
+      const maxTok = Math.max(...records.map(r => r.tokens_used), 1);
+      const maxLat = Math.max(...records.map(r => r.latency_ms), 1);
+
+      let html = `<table class="hm"><thead><tr><th class="left">Pregunta (Caso · Rol)</th>`;
+      for (const g of groups) {
+        html += `<th><span class="swatch" style="background:${mMeta(g.model).color};margin-right:4px"></span>${mMeta(g.model).short}<br/><span style="color:${modeMeta(g.mode).accent};font-weight:700">${modeMeta(g.mode).short}</span></th>`;
+      }
+      html += `</tr></thead><tbody>`;
+
+      cases.forEach(c => {
+        html += `<tr><td class="case-col">${c.label} <span style="color:var(--muted)">(${c.role})</span></td>`;
+        groups.forEach(g => {
+          const r = lookup.get(`${c.key}|${g.model}|${g.mode}`);
+          if (!r) {
+            html += `<td class="empty">—</td>`;
+            return;
+          }
+          let bg = "", fg = "#fff", mainTxt = "", subTxt = "";
+          if (state.heatmapMetric === "result") {
+            if (r.passed) {
+              bg = "rgba(34,197,94,0.22)"; fg = "#86efac";
+              mainTxt = `PASS ${r.checks_passed}/${r.checks_total}`;
+            } else if (!r.cut_leak_free) {
+              bg = "rgba(245,158,11,0.24)"; fg = "#fcd34d";
+              mainTxt = `LEAK ${r.checks_passed}/${r.checks_total}`;
+            } else {
+              bg = "rgba(244,63,94,0.22)"; fg = "#fda4af";
+              mainTxt = `FAIL ${r.checks_passed}/${r.checks_total}`;
+            }
+            subTxt = `${fmtUsd(r.cost_usd, 4)} · ${(r.latency_ms / 1000).toFixed(1)}s`;
+          } else if (state.heatmapMetric === "cost") {
+            const ratio = Math.min(1, Math.log10(1 + (r.cost_usd / maxCost) * 9));
+            bg = `rgba(244,63,94,${(0.10 + ratio * 0.62).toFixed(2)})`;
+            mainTxt = fmtUsd(r.cost_usd, 4);
+            subTxt = r.passed ? "PASS" : "FAIL";
+          } else if (state.heatmapMetric === "tokens") {
+            const ratio = Math.min(1, r.tokens_used / maxTok);
+            bg = `rgba(56,189,248,${(0.10 + ratio * 0.60).toFixed(2)})`;
+            mainTxt = `${(r.tokens_used / 1000).toFixed(1)}k`;
+            subTxt = r.passed ? "PASS" : "FAIL";
+          } else {
+            const ratio = Math.min(1, r.latency_ms / maxLat);
+            bg = `rgba(168,85,247,${(0.10 + ratio * 0.60).toFixed(2)})`;
+            mainTxt = `${(r.latency_ms / 1000).toFixed(1)}s`;
+            subTxt = `${r.tool_calls_count} tools`;
+          }
+          const rKey = encodeURIComponent(`${c.key}|${g.model}|${g.mode}`);
+          html += `<td class="cell" style="background:${bg};color:${fg}" data-rkey="${rKey}">${mainTxt}<span class="sub">${subTxt}</span></td>`;
+        });
+        html += `</tr>`;
+      });
+      html += `</tbody></table>`;
+      container.innerHTML = html;
+
+      const escHtml = (s) => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      container.querySelectorAll("td.cell").forEach(td => {
+        const r = lookup.get(decodeURIComponent(td.dataset.rkey));
+        if (!r) return;
+        const judgeLine = (r.judge_passed !== null && r.judge_passed !== undefined)
+          ? `<div class="tt-row"><span>Juez (${escHtml(r.judge_model || "sonnet-5-5")} · ligero)</span><strong style="color:${r.judge_passed ? "#86efac" : "#fda4af"}">${r.judge_passed ? "PASS" : "FAIL"}${r.judge_factual_accuracy != null ? ` · acc ${(r.judge_factual_accuracy * 100).toFixed(0)}%` : ""}</strong></div>`
+          : "";
+        const rationaleLine = r.judge_rationale
+          ? `<div style="margin-top:6px;padding-top:6px;border-top:1px solid rgba(143,165,203,0.2);font-size:0.75rem;color:#cbd5e1;line-height:1.35"><em>${escHtml(r.judge_rationale)}</em></div>`
+          : "";
+        td.onmouseenter = (e) => showTip(e, `
+          <div class="tt-title">${r.case_label} · ${mMeta(r.model).short} (${modeMeta(r.mode).short})</div>
+          <div class="tt-row"><span>Resultado híbrido</span><strong>${r.passed ? "PASS" : "FAIL"} (código ${r.code_passed ? "PASS" : "FAIL"} ${r.checks_passed}/${r.checks_total})</strong></div>
+          ${judgeLine}
+          <div class="tt-row"><span>Aislamiento corte</span><strong>${r.cut_leak_free ? "Sin fuga (OK)" : "FUGA TEMPORAL"}</strong></div>
+          <div class="tt-row"><span>Costo real / sin caché</span><strong>${fmtUsd(r.cost_usd, 5)} / ${fmtUsd(r.cost_without_cache_usd, 5)}</strong></div>
+          <div class="tt-row"><span>Tokens (in / cr / cw / out)</span><strong>${fmtInt(r.non_cached_input_tokens)} / ${fmtInt(r.cache_read_tokens)} / ${fmtInt(r.cache_write_tokens)} / ${fmtInt(r.output_tokens)}</strong></div>
+          <div class="tt-row"><span>Latencia · Tools · Citas</span><strong>${(r.latency_ms / 1000).toFixed(2)}s · ${r.tool_calls_count} · ${r.citations_verified}</strong></div>
+          ${r.failed_checks.length ? `<div class="tt-row"><span>Checks código fallidos</span><strong style="color:#fda4af">${r.failed_checks.join(", ")}</strong></div>` : ""}
+          ${rationaleLine}
+        `);
+        td.onmousemove = moveTip;
+        td.onmouseleave = hideTip;
+      });
+    }
+
+    function bindGroupTooltips(container, groups) {
+      container.querySelectorAll("[data-gidx]").forEach(el => {
+        const g = groups[Number(el.dataset.gidx)];
+        if (!g) return;
+        el.onmouseenter = (e) => showTip(e, `
+          <div class="tt-title">${mMeta(g.model).label} · ${modeMeta(g.mode).label}</div>
+          <div class="tt-row"><span>PASS estrictos</span><strong>${g.passed}/${g.n} (${fmtPct(g.passPct)})</strong></div>
+          <div class="tt-row"><span>Checks individuales</span><strong>${g.checksPassed}/${g.checksTotal} (${fmtPct(g.checksPct)})</strong></div>
+          <div class="tt-row"><span>Sin fuga temporal</span><strong>${g.leakFree}/${g.n} (${fmtPct(g.leakFreePct)})</strong></div>
+          <div class="tt-row"><span>Costo total / por consulta</span><strong>${fmtUsd(g.cost, 4)} / ${fmtUsd(g.costPerQuery, 4)}</strong></div>
+          <div class="tt-row"><span>Costo por PASS</span><strong>${g.costPerPass !== null ? fmtUsd(g.costPerPass, 4) : "∞ (0 PASS)"}</strong></div>
+          <div class="tt-row"><span>Ahorro Prompt Cache</span><strong>-${fmtUsd(g.cacheSavings, 4)} (-${fmtPct(g.cacheSavingsPct)})</strong></div>
+          <div class="tt-row"><span>Tokens totales (Cache Hit)</span><strong>${fmtInt(g.totTok)} (${fmtPct(g.cacheHitPct)})</strong></div>
+          <div class="tt-row"><span>Latencia media · Tools</span><strong>${g.avgLatencyS.toFixed(2)}s · ${g.avgTools.toFixed(1)}/q</strong></div>
+        `);
+        el.onmousemove = moveTip;
+        el.onmouseleave = hideTip;
+      });
+    }
+
+    function renderFooter() {
+      const pricesHtml = Object.entries(DATA.model_meta).map(([id, m]) => `
+        <div class="price-row">
+          <span><span class="swatch" style="background:${m.color};margin-right:6px"></span><strong>${m.short}</strong> (<code>${id}</code>)</span>
+          <span>In $${m.pricing.input.toFixed(2)} · Out $${m.pricing.output.toFixed(2)} · CW $${m.pricing.cache_write.toFixed(3)} · CR $${m.pricing.cache_read.toFixed(2)} /1M</span>
+        </div>
+      `).join("");
+
+      const sessHtml = DATA.sessions.map(s => `
+        <div class="price-row">
+          <span><code>${s.session_id}</code> (${s.suite})</span>
+          <span>${s.runs_count} runs · ${fmtUsd(s.total_cost_usd, 4)}</span>
+        </div>
+      `).join("");
+
+      document.getElementById("footer-audit").innerHTML = `
+        <div>
+          <h3>Tarifas Oficiales Anthropic 5.5 (Sincronizadas en Langfuse v4 + pricing.py)</h3>
+          ${pricesHtml}
+        </div>
+        <div>
+          <h3>Sesiones Registradas en Langfuse v4 (<a href="http://127.0.0.1:3000" target="_blank">Abrir Langfuse UI</a>)</h3>
+          ${sessHtml || "Sin sesiones"}
+          <div style="margin-top:8px;font-size:0.73rem;">Generado automáticamente el <code>${DATA.generated_at_utc}</code> por <code>build_experiment_dashboard.py</code>.</div>
+        </div>
+      `;
+    }
+
+    function renderLayerLines(groups) {
+      const container = document.getElementById("chart-layer-lines");
+      const legend = document.getElementById("layer-legend");
+      legend.innerHTML = DATA.models_present.map(m =>
+        `<span class="leg-item"><span class="swatch" style="background:${mMeta(m).color}"></span>${mMeta(m).short}</span>`
+      ).join("");
+
+      const layers = [
+        { id: "text_to_sql_silver", title: "Sin capa semántica", sub: "(Silver SQL crudo)" },
+        { id: "text_to_sql_gold", title: "Capa semántica", sub: "(Gold SQL · sin grafo ni docs)" },
+        { id: "ontologia", title: "Ontología v3", sub: "(Grafo SCD2 + 6 primitivas + PROV-O)" },
+      ];
+
+      // 100% dynamic data-driven toggle:
+      // - "strict" (default): Hybrid score (Hard deterministic guards + lightweight Sonnet 5.5 LLM-as-a-Judge)
+      // - "audited": Pure deterministic code-only score (for side-by-side comparison with the LLM judge)
+      const W = 1220, H = 360, pad = { t: 42, r: 215, b: 78, l: 118 };
+      const plotW = W - pad.l - pad.r, plotH = H - pad.t - pad.b;
+      const xPos = (idx) => pad.l + 40 + (idx / 2) * (plotW - 40);
+      const yPos = (pct) => pad.t + plotH - (Math.max(0, Math.min(105, pct)) / 105) * plotH;
+
+      let svg = `<svg class="viz" viewBox="0 0 ${W} ${H}">`;
+      for (const yv of [0, 20, 40, 60, 80, 100]) {
+        const y = yPos(yv);
+        svg += `<line x1="${pad.l}" y1="${y}" x2="${W - pad.r}" y2="${y}" class="grid-line"/>`;
+        svg += `<text x="${pad.l - 12}" y="${y + 4}" text-anchor="end" class="axis-label">${yv}%</text>`;
+      }
+      layers.forEach((ly, i) => {
+        const x = xPos(i);
+        svg += `<line x1="${x}" y1="${pad.t}" x2="${x}" y2="${H - pad.b}" stroke="rgba(143,165,203,0.18)" stroke-dasharray="4 4"/>`;
+        svg += `<text x="${x}" y="${H - pad.b + 24}" text-anchor="middle" class="val-label" style="font-size:12px">${ly.title}</text>`;
+        svg += `<text x="${x}" y="${H - pad.b + 40}" text-anchor="middle" class="sub-label">${ly.sub}</text>`;
+      });
+
+      const useCodeOnly = state.layerScoreMode === "audited";
+      const yOffsetsByPoint = new Map();
+
+      DATA.models_present.forEach((model, mIdx) => {
+        if (!state.models.has(model)) return;
+        const col = mMeta(model).color;
+        const pts = [];
+        layers.forEach((ly, lIdx) => {
+          const g = groups.find(x => x.model === model && x.mode === ly.id);
+          if (!g) return;
+          const pct = useCodeOnly ? g.codePassPct : g.passPct;
+          const passed = useCodeOnly ? g.codePassed : g.passed;
+          const n = g.n;
+          const note = useCodeOnly
+            ? `Solo código: ${g.codePassed}/${g.n} · Híbrido (Juez): ${g.passed}/${g.n} · ${fmtUsd(g.cost, 4)}`
+            : `Híbrido (Juez Sonnet 5.5): ${g.passed}/${g.n} · Código: ${g.codePassed}/${g.n} · ${fmtUsd(g.cost, 4)}`;
+          pts.push({ lIdx, x: xPos(lIdx), y: yPos(pct), pct, passed, n, g, note });
+        });
+        if (pts.length >= 2) {
+          const dStr = pts.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(" ");
+          svg += `<path d="${dStr}" fill="none" stroke="${col}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.92"/>`;
+        }
+        pts.forEach(p => {
+          // Stagger overlapping points vertically for readability when models tie (e.g. 100% or 57.1%)
+          const bucket = `${p.lIdx}|${Math.round(p.pct)}`;
+          const count = yOffsetsByPoint.get(bucket) || 0;
+          yOffsetsByPoint.set(bucket, count + 1);
+          const lblDx = p.lIdx === 2 ? 16 : (p.lIdx === 0 ? 16 : (count % 2 === 0 ? -16 : 16));
+          const anchor = p.lIdx === 2 ? "start" : (p.lIdx === 0 ? "start" : (count % 2 === 0 ? "end" : "start"));
+          const lblDy = (count === 0 ? -10 : count === 1 ? 8 : 26);
+          const circleOffsetX = (count === 0 ? 0 : count === 1 ? -5 : 5);
+          svg += `<g class="hoverable" data-layer-tip="${encodeURIComponent(JSON.stringify({ model, mode: p.g.mode, pct: p.pct, passed: p.passed, n: p.n, cost: p.g.cost, note: p.note }))}">
+            <circle cx="${p.x + circleOffsetX}" cy="${p.y}" r="8.5" fill="${col}" stroke="#fff" stroke-width="2"/>
+            <text x="${p.x + lblDx}" y="${p.y + lblDy}" text-anchor="${anchor}" fill="${col}" font-size="11.5" font-weight="800">${mMeta(model).short}: ${fmtPct(p.pct)} (${p.passed}/${p.n})</text>
+          </g>`;
+        });
+      });
+
+      if (state.models.has("claude-sonnet-5-5") || state.models.has("claude-opus-5-5")) {
+        svg += `<text x="${xPos(0)}" y="${H - pad.b + 58}" text-anchor="middle" fill="#64748b" font-size="10.5" font-style="italic">*Sonnet/Opus Silver no corridos (presupuesto)</text>`;
+      }
+      svg += `</svg>`;
+      container.innerHTML = svg;
+      container.querySelectorAll("[data-layer-tip]").forEach(el => {
+        const info = JSON.parse(decodeURIComponent(el.dataset.layerTip));
+        el.onmouseenter = (e) => showTip(e, `
+          <div class="tt-title">${mMeta(info.model).label} · ${modeMeta(info.mode).short}</div>
+          <div class="tt-row"><span>Precisión mostrada</span><strong>${fmtPct(info.pct)} (${info.passed}/${info.n})</strong></div>
+          <div class="tt-row"><span>Costo total</span><strong>${fmtUsd(info.cost, 4)}</strong></div>
+          <div class="tt-row"><span>Auditoría</span><strong>${info.note}</strong></div>
+        `);
+        el.onmousemove = moveTip;
+        el.onmouseleave = hideTip;
+      });
+    }
+
+    function renderForensicAudit() {
+      const el = document.getElementById("forensic-audit");
+      const items = [
+        {
+          title: "Ontología v3 · Escala limpia: Haiku 85.7% → Sonnet 100% = Opus 100%",
+          badge: `<span class="badge ok">CURVA MONOTÓNICA</span>`,
+          body: `Con un solo prompt simétrico y evaluación híbrida (guardrails + <strong>Juez Sonnet 5.5 ligero</strong>): <strong>Opus 5.5 ($0.7407)</strong> y <strong>Sonnet 5.5 ($0.3767 · 2× más barato)</strong> logran <strong>7/7 (100%, 0 fugas)</strong>, mientras <strong>Haiku 5.5 ($0.0180 · 41× más barato que Opus)</strong> logra <strong>6/7 (85.7%, 0 fugas)</strong> — superando a Opus Gold SQL (<code>57.1%</code>) por +28.6 pts a <strong>54× menos costo</strong>.`,
+          pills: `<span class="badge ok">Haiku Onto: 6/7 ($0.0180)</span><span class="badge ok">Sonnet Onto: 7/7 ($0.3767)</span><span class="badge ok">Opus Onto: 7/7 ($0.7407)</span>`,
+        },
+        {
+          title: "Qué aportó el Juez Sonnet 5.5 ligero (3 correcciones reales sobre regex)",
+          badge: `<span class="badge violet">LLM-AS-A-JUDGE</span>`,
+          body: `(1) <strong>Rescató a Opus Ontología en HOLD-06</strong> de un falso negativo regex (<code>code=False → judge=True → 7/7</code>). (2) <strong>Detectó un matiz real en Haiku Ontología HOLD-02</strong> (<code>code=True → judge=False</code>: Haiku dijo <em>"no observable"</em> en vez de conectar <code>V-001</code> con Black Friday). (3) <strong>Detectó fuga temporal sutil en Sonnet Gold SQL HOLD-03</strong> (escribió <em>"Existe una revisión posterior..."</em> sin mencionar <code>2026-12-03</code>).`,
+          pills: `<span class="badge ok">Rescató Opus HOLD-06</span><span class="badge warn">Detectó matiz Haiku HOLD-02</span><span class="badge warn">Detectó fuga sutil Sonnet HOLD-03</span>`,
+        },
+        {
+          title: "HOLD-02, HOLD-04 y HOLD-05 en Gold SQL · Techo estructural 4/7 (57.1%)",
+          badge: `<span class="badge bad">FALLO ESTRUCTURAL 3/3</span>`,
+          body: `Sin <code>operations_documents</code> en el sandbox SQL, <strong>Haiku, Sonnet y Opus fallaron exactamente las mismas 3 preguntas documentales</strong> en Gold SQL: <code>HOLD-02</code> (<code>promotion_policy.md</code> piso 24%), <code>HOLD-04</code> (correo MOQ 150 / +4%) y <code>HOLD-05</code> (3 PDFs de <code>PO-00663</code>). Por eso el techo sin documentos es <strong>4/7 (57.1%)</strong>, alcanzado por <strong>Opus (4/7)</strong> y <strong>Haiku (4/7)</strong>.`,
+          pills: `<span class="badge bad">Gold SQL: 0/3 en docs</span><span class="badge ok">Opus/Sonnet Onto: 3/3 en docs</span>`,
+        },
+        {
+          title: "HOLD-03 (Auditoría al corte 14:00) · Prompt simétrico vs. aislamiento físico",
+          badge: `<span class="badge warn">AISLAMIENTO BITEMPORAL</span>`,
+          body: `Con el prompt simétrico (misma regla genérica de <code>cut_t</code> para los 3 modos, cero horas hardcodeadas), <strong>Opus Gold SQL</strong> y <strong>Haiku Gold SQL</strong> sí respetaron el corte (<code>4/7</code>), pero <strong>Sonnet Gold SQL</strong> aún filtró la existencia de una revisión posterior al corte (detectado por el Juez). En <strong>Ontología v3</strong>, las vistas pre-filtradas y SCD Tipo 2 hacen la fuga físicamente imposible (<strong>0 fugas en los 3 modelos</strong>).`,
+          pills: `<span class="badge ok">Opus/Haiku Gold: OK</span><span class="badge warn">Sonnet Gold: fuga sutil</span><span class="badge ok">Ontología: 0 fugas 3/3</span>`,
+        },
+      ];
+      el.innerHTML = items.map(it => `
+        <div class="audit-item">
+          <div class="audit-head"><span>${it.title}</span>${it.badge}</div>
+          <div class="audit-body">${it.body}</div>
+          <div class="audit-pills">${it.pills}</div>
+        </div>
+      `).join("");
+    }
+
+    function renderAll() {
+      renderControls();
+      const recs = filteredRecords();
+      const groups = aggregateGroups(recs);
+      renderHeroAndHypotheses(recs, groups);
+      renderLayerLines(groups);
+      renderPareto(groups);
+      renderAccuracy(groups);
+      renderCost(groups);
+      renderCostPerPass(groups);
+      renderCacheSavings(groups);
+      renderTokens(groups);
+      renderLatency(groups);
+      renderHeatmap(recs, groups);
+      renderForensicAudit();
+      renderFooter();
+    }
+
+    document.querySelectorAll("#layer-score-toggle button").forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll("#layer-score-toggle button").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.layerScoreMode = btn.dataset.lmode;
+        renderLayerLines(aggregateGroups(filteredRecords()));
+      };
+    });
+
+    document.querySelectorAll("#cost-scale-toggle button").forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll("#cost-scale-toggle button").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.costScale = btn.dataset.scale;
+        renderCost(aggregateGroups(filteredRecords()));
+      };
+    });
+
+    document.querySelectorAll("#heatmap-metric-toggle button").forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll("#heatmap-metric-toggle button").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.heatmapMetric = btn.dataset.metric;
+        const recs = filteredRecords();
+        renderHeatmap(recs, aggregateGroups(recs));
+      };
+    });
+
+    renderAll();
+  </script>
+</body>
+</html>

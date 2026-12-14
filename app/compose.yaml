@@ -14,7 +14,7 @@ services:
       retries: 12
 
   postgres:
-    image: docker.io/library/postgres:16-alpine
+    image: docker.io/apache/age:release_PG16_1.5.0
     container_name: ecommerce-ontology-postgres
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-ecommerce_ontology}

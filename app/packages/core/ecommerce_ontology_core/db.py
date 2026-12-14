@@ -9,6 +9,9 @@ from psycopg.rows import dict_row
 from ecommerce_ontology_core.settings import Settings, get_settings
 
 MIGRATION_SQL = """
+CREATE EXTENSION IF NOT EXISTS age;
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+
 CREATE SCHEMA IF NOT EXISTS catalog;
 CREATE SCHEMA IF NOT EXISTS ontology;
 CREATE SCHEMA IF NOT EXISTS harness;
@@ -60,18 +63,29 @@ CREATE TABLE IF NOT EXISTS catalog.published_datasets (
 -- ==================== ONTOLOGY ====================
 CREATE TABLE IF NOT EXISTS ontology.graph_versions (
     graph_uri TEXT PRIMARY KEY,
+    graph_name TEXT NOT NULL DEFAULT '',
     cut_t TEXT NOT NULL,
     ontology_version TEXT NOT NULL,
-    trig_storage_uri TEXT NOT NULL,
-    ontology_ttl_uri TEXT NOT NULL,
-    shapes_ttl_uri TEXT NOT NULL,
-    triple_count INTEGER NOT NULL,
-    shacl_conforms BOOLEAN NOT NULL,
+    trig_storage_uri TEXT NOT NULL DEFAULT '',
+    ontology_ttl_uri TEXT NOT NULL DEFAULT '',
+    shapes_ttl_uri TEXT NOT NULL DEFAULT '',
+    triple_count INTEGER NOT NULL DEFAULT 0,
+    node_count INTEGER NOT NULL DEFAULT 0,
+    edge_count INTEGER NOT NULL DEFAULT 0,
+    shacl_conforms BOOLEAN NOT NULL DEFAULT TRUE,
+    validation_conforms BOOLEAN NOT NULL DEFAULT TRUE,
     published_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+ALTER TABLE ontology.graph_versions ADD COLUMN IF NOT EXISTS store_id TEXT NOT NULL DEFAULT 'taller-brumaveta';
+ALTER TABLE ontology.graph_versions ADD COLUMN IF NOT EXISTS graph_name TEXT NOT NULL DEFAULT '';
+ALTER TABLE ontology.graph_versions ADD COLUMN IF NOT EXISTS node_count INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE ontology.graph_versions ADD COLUMN IF NOT EXISTS edge_count INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE ontology.graph_versions ADD COLUMN IF NOT EXISTS validation_conforms BOOLEAN NOT NULL DEFAULT TRUE;
+
 CREATE TABLE IF NOT EXISTS ontology.evidence_index (
     evidence_id TEXT PRIMARY KEY,
+    store_id TEXT NOT NULL DEFAULT 'taller-brumaveta',
     cut_t TEXT NOT NULL,
     container TEXT NOT NULL,
     path TEXT NOT NULL,
@@ -83,9 +97,54 @@ CREATE TABLE IF NOT EXISTS ontology.evidence_index (
     sha256 TEXT,
     known_at TIMESTAMPTZ NOT NULL,
     extracted_at TIMESTAMPTZ NOT NULL,
+    valid_from TIMESTAMPTZ,
+    valid_to TIMESTAMPTZ,
+    is_current BOOLEAN NOT NULL DEFAULT TRUE,
     allowed_roles TEXT[] NOT NULL,
     summary TEXT NOT NULL DEFAULT ''
 );
+
+ALTER TABLE ontology.evidence_index ADD COLUMN IF NOT EXISTS store_id TEXT NOT NULL DEFAULT 'taller-brumaveta';
+ALTER TABLE ontology.evidence_index ADD COLUMN IF NOT EXISTS valid_from TIMESTAMPTZ;
+ALTER TABLE ontology.evidence_index ADD COLUMN IF NOT EXISTS valid_to TIMESTAMPTZ;
+ALTER TABLE ontology.evidence_index ADD COLUMN IF NOT EXISTS is_current BOOLEAN NOT NULL DEFAULT TRUE;
+
+CREATE INDEX IF NOT EXISTS idx_evidence_index_store_known
+    ON ontology.evidence_index (store_id, known_at, extracted_at);
+
+CREATE INDEX IF NOT EXISTS idx_evidence_index_fts
+    ON ontology.evidence_index
+    USING GIN (
+        to_tsvector(
+            'simple',
+            coalesce(summary, '') || ' ' || coalesce(source_path, '') || ' ' || coalesce(evidence_id, '')
+        )
+    );
+
+CREATE INDEX IF NOT EXISTS idx_evidence_index_summary_trgm
+    ON ontology.evidence_index
+    USING GIN (summary gin_trgm_ops);
+
+CREATE INDEX IF NOT EXISTS idx_evidence_index_source_trgm
+    ON ontology.evidence_index
+    USING GIN (source_path gin_trgm_ops);
+
+CREATE INDEX IF NOT EXISTS idx_evidence_index_cut_known
+    ON ontology.evidence_index (cut_t, known_at, extracted_at);
+
+CREATE TABLE IF NOT EXISTS ontology.graph_validations (
+    id SERIAL PRIMARY KEY,
+    graph_name TEXT NOT NULL,
+    cut_t TEXT NOT NULL,
+    conforms BOOLEAN NOT NULL,
+    rules_checked INTEGER NOT NULL DEFAULT 0,
+    violations_json JSONB NOT NULL DEFAULT '[]'::jsonb,
+    report_text TEXT NOT NULL,
+    validated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_graph_validations_cut
+    ON ontology.graph_validations (cut_t, validated_at DESC);
 
 CREATE TABLE IF NOT EXISTS ontology.shacl_validations (
     id SERIAL PRIMARY KEY,
@@ -197,6 +256,33 @@ def get_conn(settings: Settings | None = None) -> Iterator[psycopg.Connection]:
         raise
     finally:
         conn.close()
+
+
+def get_latest_published_cut(
+    settings: Settings | None = None,
+    store_id: str = "taller-brumaveta",
+) -> str:
+    """Return the latest validated batch timestamp published for store_id (fallback to CUT_AFTER)."""
+    from ecommerce_ontology_core.models import DEFAULT_LATEST_CUT
+
+    try:
+        with get_conn(settings) as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    SELECT MAX(cut_t) AS latest_cut
+                    FROM ontology.graph_versions
+                    WHERE validation_conforms = TRUE
+                      AND store_id = %s
+                    """,
+                    (store_id,),
+                )
+                row = cur.fetchone()
+                if row and row.get("latest_cut"):
+                    return str(row["latest_cut"])
+    except Exception:
+        pass
+    return DEFAULT_LATEST_CUT
 
 
 def run_migrations(settings: Settings | None = None) -> None:

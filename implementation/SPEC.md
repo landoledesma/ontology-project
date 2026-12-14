@@ -1,16 +1,16 @@
 # Especificación Técnica de Implementación · PoC Ecommerce Ontology (Taller Brumaveta)
 
-**Versión:** 1.0  
-**Fecha:** 2026-12-07  
-**Estado:** Activa — fuente de verdad para construir el PoC en local y migrarlo a Azure.
+**Versión:** 3.0  
+**Fecha:** 2026-12-13  
+**Estado:** Activa — fuente de verdad del PoC v3 (1 Grafo Apache AGE por Tenant + SCD Tipo 2 + `evidence_index` deduplicado + 6 primitivas genéricas + benchmark justo de 3 vías) en local y migración a Azure.
 
 ---
 
 ## 1. Propósito
 
-Construir una **demo funcional, verificable y arquitectónicamente válida** del *Company Brain* de **Ecommerce Ontology** usando el dataset sintético de **Taller Brumaveta** ([brumaveta-raw.zip](../demo/dataset/brumaveta-raw.zip)), corriendo la infraestructura base en local con **Podman** y consumiendo modelos de IA en **Azure AI Foundry** (con respaldo configurable hacia Google Vertex AI o Vercel AI Gateway).
+Construir una **demo funcional, verificable y arquitectónicamente válida** del *Company Brain* de **Ecommerce Ontology** usando el dataset sintético de **Taller Brumaveta** ([brumaveta-raw.zip](../demo/dataset/brumaveta-raw.zip)), corriendo la infraestructura base en local con **Podman** y consumiendo modelos de IA configurables por `.env` (**Anthropic Direct**, **Azure AI Foundry**, **Google Gemini**, **Vertex AI** o **Vercel AI Gateway**).
 
-El objetivo es que toda la lógica (ingesta, saneamiento, modelos `dbt-duckdb`, ontología `Turtle/TriG + SHACL + PROV-O`, harness `Pydantic AI` y API `FastAPI`) nazca **desacoplada** para que, al aprobarse el presupuesto de **Azure Blob Storage**, **Azure PostgreSQL Flexible Server** y **Azure Container Apps**, el traspaso a la nube sea un cambio de variables de entorno y `push` de imágenes, sin reescribir lógica de negocio.
+El objetivo es que toda la lógica (ingesta, saneamiento, modelos `dbt-duckdb`, grafo ontológico en **PostgreSQL 16 + Apache AGE 1.5.0 (openCypher)** con validación bloqueante transaccional y `PROV-O`, harness `Pydantic AI` con **6 primitivas genéricas componibles** y API `FastAPI`) nazca **desacoplada** para que, al aprobarse el presupuesto de **Azure Blob Storage**, **Azure PostgreSQL Flexible Server (con extensión `age`)** y **Azure Container Apps**, el traspaso a la nube sea un cambio de variables de entorno y `push` de imágenes, sin reescribir lógica de negocio.
 
 ---
 
@@ -23,14 +23,16 @@ Estas decisiones resuelven cualquier divergencia entre documentos históricos y 
    - Toda la infraestructura emulada se define en `app/compose.yaml` (compatible con `podman compose` y `docker compose`).
    - **Regla crítica en Windows + Podman:** Usar siempre **volúmenes nombrados** (`pgdata`, `azuritedata`) para PostgreSQL y Azurite; **nunca** montar directorios de Windows (`./pgdata:/var/lib/postgresql/data`) dentro de Postgres para evitar errores de permisos con la VM Linux de Podman.
 3. **Emulación 1:1 de almacenamiento Azure:** Se usa **Azurite** (`mcr.microsoft.com/azure-storage/azurite`) —no S3/MinIO— con cuatro contenedores Blob separados: `bronze`, `silver`, `gold` y `evidencia`. Además, `StoragePort` soportará modo carpeta local (`LOCAL_FS`) como respaldo para pruebas unitarias rápidas sin levantar contenedores.
-4. **Motor analítico y base transaccional:**
+4. **Motor analítico, motor de grafo y base transaccional (v2 · Bloque 5):**
    - **DuckDB + `dbt-duckdb`** embebido en Python leyendo/escribiendo **Parquet** particionado en Blob/Azurite (DuckDB no es un servidor separado).
-   - **PostgreSQL 16** (en Podman) con esquemas lógicos separados: `catalog` (lotes, hashes, cursores, versiones publicadas), `ontology` (metadata de grafos y versiones) y `harness` (membresías/roles, cola persistente de trabajos, créditos, bitácora y propuestas).
-5. **Framework del agente y proveedores de modelos:**
-   - Se utiliza **Pydantic AI** para el `Data Analyst Agent` (en sustitución de una pila más pesada) manteniendo salidas tipadas (`RunResult`), herramientas con contratos Pydantic estrictos e inyección de contexto (`RunContext` con `store_id`, `role`, `cut_t`, `mode`).
-   - **Model Routing por configuración (`.env`):**
-     - **Proveedor principal:** **Azure AI Foundry** (`AzureProvider` con API Key en local o Entra ID / `azure-identity` en Azure).
-     - **Proveedores alternos soportados sin cambiar el agente:** **Google Vertex AI** y **Vercel AI Gateway** (`VercelProvider`), más un proveedor `mock`/determinista para tests unitarios offline.
+   - **PostgreSQL 16 + Apache AGE 1.5.0 (`docker.io/apache/age:release_PG16_1.5.0`) + `pg_trgm`** (en Podman) como motor unificado transaccional, de grafos (**1 único grafo físico por empresa/tenant** `tenant_<store_id>`, ej. `tenant_taller_brumaveta`, con versionado **SCD Tipo 2** `valid_from`, `valid_to`, `known_at`, `is_current` vía `PostgresAgeGraphStore.apply_batch_scd2_in_tx`) y de búsqueda documental (`ontology.evidence_index` deduplicado por documento con `store_id`, vigencias e índices GIN FTS + trigram). Esquemas lógicos separados: `catalog` (lotes, hashes, cursores, versiones publicadas), `ontology` (versiones publicadas, `graph_validations`, `evidence_index`) y `harness` (membresías/roles, cola persistente de trabajos, créditos, bitácora y propuestas).
+   - **Cero `rdflib`/`pyshacl` en runtime:** Los archivos `ontologia.ttl` y `restricciones.ttl` se conservan únicamente como referencia conceptual W3C. La validación bloqueante ocurre dentro de la misma transacción PostgreSQL (`graph_validator.py` con `ROLLBACK` automático ante violaciones).
+5. **Framework del agente, 6 primitivas genéricas y benchmark justo de 3 vías:**
+   - Se utiliza **Pydantic AI** para el `Data Analyst Agent` manteniendo salidas tipadas (`RunResult`), herramientas con contratos Pydantic estrictos e inyección de contexto (`RunContext` con `store_id`, `role`, `cut_t`, `mode`).
+   - **Modo `ontologia` (cero acordeón):** opera exclusivamente con **6 primitivas semánticas genéricas componibles** (`inspect_semantic_catalog`, `query_gold_sql` con vistas DuckDB aisladas al corte `T`, `search_graph` y `traverse_graph` sobre Apache AGE con `1 <= max_hops <= 3`, `search_evidence`/`lookup_evidence` sobre `ontology.evidence_index` + `evidencia/` PROV-O, y `simulate_scenario` para Finanzas/Compras). Sin métricas *hardcoded* por caso.
+   - **Modo `text_to_sql_gold` (baseline justo sin ontología):** tiene acceso a las **mismas tablas Gold + Silver autorizadas** y a un bloque de metadatos de esquema tipo Unity Catalog (`gold_metadata_prompt_block`), pero **sin** grafos Apache AGE, **sin** auto-aislamiento de corte ni índice documental `evidencia/`. La ontología opera estrictamente encima de la capa Gold.
+   - **Modo `text_to_sql_silver` (baseline crudo):** SQL libre de solo lectura sobre Silver sin Gold, glosario ni grafos.
+   - **Model Routing por configuración (`.env`):** **Anthropic Direct**, **Azure AI Foundry**, **Google Gemini**, **Google Vertex AI**, **Vercel AI Gateway** y proveedor `mock`/determinista para tests offline.
 6. **API de producto:** **FastAPI** desacoplada del Worker mediante la cola persistente en PostgreSQL y contratos compartidos en `packages/core`.
 7. **Observabilidad por fases:** En los Bloques 1 y 2 la trazabilidad vive en tablas de PostgreSQL + logs JSON estructurados (sin levantar Langfuse en Podman para no saturar RAM local). En el Bloque 4 se puede habilitar envío OpenTelemetry hacia Langfuse / Application Insights por variable de entorno.
 
@@ -41,9 +43,9 @@ Estas decisiones resuelven cualquier divergencia entre documentos históricos y 
 | Capacidad | Local (Podman + Python) | Azure (Producción / Piloto) | Frontera de desacoplamiento |
 | :--- | :--- | :--- | :--- |
 | **Object Storage** | Contenedor **Azurite** (puerto `10000`) | **Azure Blob Storage (Hot LRS)** | Interfaz `StoragePort` (`read_raw(path) -> bytes`, `write_bytes`, `parquet_uri`) + `STORAGE_BACKEND` / `AZURE_STORAGE_CONNECTION_STRING` |
-| **Base de control y cola** | Contenedor **`postgres:16-alpine`** (puerto `5432`) | **Azure Database for PostgreSQL Flexible Server** | `DATABASE_URL` + migraciones SQL versionadas |
+| **Base de control, grafo y cola** | Contenedor **`apache/age:release_PG16_1.5.0`** (puerto `5432`, PostgreSQL 16 + Apache AGE + `pg_trgm`) | **Azure Database for PostgreSQL Flexible Server** (con extensión `age` y `pg_trgm`) | `DATABASE_URL` + `GraphStorePort` (`PostgresAgeGraphStore`) + migraciones SQL versionadas |
 | **Pipeline de datos y evals** | CLI / contenedor `pipeline-job` | **Azure Container Apps Jobs** | Mismo `Dockerfile` y comandos CLI idempotentes |
-| **Worker de agentes (Harness)** | CLI / REPL (Bloque 2) y contenedor `agent-worker` (Bloque 4) | **Azure Container Apps** (Worker) | Consume únicamente Gold Parquet, TriG y evidencia saneada (solo lectura) |
+| **Worker de agentes (Harness)** | CLI / REPL y contenedor `agent-worker` | **Azure Container Apps** (Worker) | Consume únicamente Gold Parquet, grafos Apache AGE (openCypher) y evidencia saneada (solo lectura) |
 | **API HTTP + Auth** | Contenedor `api` (**FastAPI**, puerto `8000`) | **Azure Container Apps** (FastAPI + **Entra ID**) | Interfaz `AuthProvider` (`SessionContext`: mock por headers en local ↔ JWT Entra ID en Azure) |
 | **Modelos LLM** | **Azure AI Foundry** (o Vertex / Vercel) | **Microsoft Foundry** (con Managed Identity) | `ModelFactory` de Pydantic AI leyendo `LLM_PROVIDER` y `LLM_MODEL` desde `.env` |
 | **Secretos** | Archivo `.env` local (ignorado por Git) | **Azure Key Vault** + Managed Identities | `pydantic-settings` leyendo variables de entorno |
@@ -56,27 +58,33 @@ Todo el código ejecutable del PoC vivirá dentro de `app/` para mantener limpia
 
 ```text
 app/
-├── pyproject.toml                 # Workspace/dependencias gestionadas con uv
+├── pyproject.toml                 # Workspace/dependencias gestionadas con uv (sin rdflib/pyshacl runtime)
 ├── .env.example                   # Plantilla de variables (sin secretos reales)
-├── compose.yaml                   # Azurite + Postgres 16 (y en Bloque 4: api, worker)
+├── compose.yaml                   # Azurite + PostgreSQL 16 + Apache AGE 1.5.0 + api + worker
+├── compose.langfuse.yaml          # Langfuse v4 self-hosted (opcional)
+├── scripts/bootstrap.ps1          # Arranque determinista, run-all, pytest y doctor
 ├── packages/
-│   └── core/                      # Contratos Pydantic, settings, StoragePort, DB/migraciones, AuthPort
+│   └── core/                      # Contratos Pydantic, settings, StoragePort, DB, PostgresAgeGraphStore, AuthPort
 ├── services/
 │   ├── pipeline/                  # Plan 1: Bronze (verificación/ingesta), dbt-duckdb (Silver/Gold),
-│   │   ├── Dockerfile             #         ontologia.ttl, restricciones.ttl, RDFLib + pySHACL + PROV-O
+│   │   ├── Dockerfile             #         CutGraphBuilder -> Apache AGE, graph_validator.py (ROLLBACK), PROV-O
 │   │   ├── dbt_project/
-│   │   └── ontology/
-│   ├── worker/                    # Plan 2: Harness Pydantic AI, ModelFactory (Foundry/Vertex/Vercel),
-│   │   ├── Dockerfile             #         glosario EvoOntology, herramientas tipadas, EvaluationGate, REPL
+│   │   └── ontology/              #         ontologia.ttl y restricciones.ttl (referencia conceptual W3C)
+│   ├── worker/                    # Plan 2: Harness Pydantic AI, ModelFactory, 6 primitivas genéricas,
+│   │   ├── Dockerfile             #         semantic_catalog.json, benchmark 3 vías + Holdout, REPL
 │   │   └── glossary/
-│   └── api/                       # Bloque 4: FastAPI (sesión/roles, cola Postgres, SSE/WebSocket,
-│       ├── Dockerfile             #           página HTML mínima de demo y adaptador MCP opcional)
+│   └── api/                       # Bloque 4/5: FastAPI (sesión/roles, cola Postgres, SSE,
+│       ├── Dockerfile             #             demo web, explorador /graph sobre Apache AGE)
 │       └── web/
 └── tests/
     ├── test_bloque_01_pipeline.py
     ├── test_bloque_02_harness.py
-    ├── test_bloque_03_casos.py
-    └── test_bloque_04_e2e.py
+    ├── test_bloque_03a_casos.py
+    ├── test_bloque_03b_casos.py
+    ├── test_bloque_04_e2e.py
+    ├── test_bloque_05_age_primitives.py
+    ├── test_bloque_06_single_graph_scd2.py
+    └── test_experiment_runner.py
 ```
 
 ---
@@ -86,8 +94,8 @@ app/
 1. **Aislamiento de `expected.json`:** `expected.json` **nunca** se sube al contenedor `bronze`, `silver`, `gold` ni `evidencia`, y jamás entra al corpus o contexto del agente. Solo lo leen `tests/` y `EvaluationGate`.
 2. **Bitemporalidad estricta:** Toda tabla Silver/Gold y cada consulta respeta `effective_at` (cuándo ocurrió), `known_at` (cuándo lo supo la fuente) y `extracted_at` (cuándo llegó el lote). Al consultar un corte `T`, solo entran registros con `known_at <= T` y `extracted_at <= T`. Cargar el delta de las `18:30 UTC` **no puede alterar** los resultados del corte `14:00 UTC`.
 3. **Aritmética exacta:** Importes monetarios en `Decimal` o centavos enteros (`_usd_cents`, `_minor`) con regla explícita de FX del día del evento; cero errores de punto flotante al centavo.
-4. **Frontera Bronze → Silver (PII y cuarentena):** El agente y la API nunca tienen acceso a `bronze`. Solo consumen `gold`, grafos `TriG` publicados y `evidencia` saneada. Cualquier archivo faltante o con hash SHA-256 distinto bloquea el lote.
-5. **Compuerta SHACL bloqueante:** Ningún grafo `TriG` se publica si falla `pySHACL` (ej. una `RevisionETA` con dos fechas vigentes o sin `prov:wasDerivedFrom`).
+4. **Frontera Bronze → Silver (PII y cuarentena):** El agente y la API nunca tienen acceso a `bronze`. Solo consumen `gold`, grafos publicados en **PostgreSQL + Apache AGE** y `evidencia` saneada. Cualquier archivo faltante o con hash SHA-256 distinto bloquea el lote.
+5. **Compuerta de validación transaccional bloqueante (v3 · SCD Tipo 2):** Ningún lote sobre el grafo único por tenant (`tenant_taller_brumaveta`) se publica si falla `graph_validator.py` (ej. duplicación SCD2, una `OrdenCompra` sin exactamente 1 `RevisionETA` vigente al `batch_as_of`, nodos sin `WAS_DERIVED_FROM`, fuga temporal `known_at > batch_as_of` o evidencia huérfana); el fallo ejecuta `ROLLBACK` atómico únicamente del lote corrupto dejando intacto el estado previo del grafo único y audita el bloqueo en `ontology.graph_validations`.
 6. **Control de acceso por rol:** Cuatro roles estrictos (`Finanzas`, `Compras`, `Marketing`, `Soporte`) verificados **antes** de ejecutar cualquier herramienta. Los intentos denegados se registran en bitácora y no filtran datos.
 7. **Sin alucinación de datos ausentes:** Si falta una tasa FX, el ritmo de despachos es `0` (`«sin ritmo observable»`) o el rol no tiene permiso, el sistema responde explícitamente `pendiente` o `denegado`.
 
@@ -187,6 +195,40 @@ app/
   2. Flujo E2E completo desde HTTP/UI: consulta de Compras en ambos cortes, consulta de Finanzas (Buen Fin / 3PL), consulta de Soporte permitida y denegación auditada de Soporte/Marketing intentando leer COGS/QuickBooks.
   3. Cero secretos hardcodeados; checklist de migración a Azure (variables de entorno y `podman build` de las 3 imágenes) verificado.
 * **Entregable de cierre:** `implementation/bitacora/bloque-04-completado.md` + actualización final de `ESTADO.md`.
+
+---
+
+### Bloque 5 (v2) · Evolución a PostgreSQL + Apache AGE + 6 Primitivas Genéricas + Benchmark Justo 3 Vías
+* **Referencias:** [bloque-05-v2-age-primitivas-completado.md](./bitacora/bloque-05-v2-age-primitivas-completado.md).
+* **Motivación:** Eliminar dependencias runtime de `rdflib`/`pyshacl`/archivos `.trig` moviendo el grafo ontológico y la búsqueda documental directamente a **PostgreSQL 16 + Apache AGE 1.5.0**, retirar las herramientas/métricas *hardcoded* del agente v1 y nivelar el campo de evaluación dando al baseline sin ontología (`text_to_sql_gold`) acceso completo a la capa semántica Gold + metadatos de esquema (sin grafos ni `evidencia/`).
+* **Alcance implementado:**
+  1. **Infraestructura y almacenamiento de grafos (`GraphStorePort` / `PostgresAgeGraphStore`):** `docker.io/apache/age:release_PG16_1.5.0`, extensión `age` + `pg_trgm`, grafos por corte `brumaveta_corte_20261123t1400z` y `brumaveta_corte_20261123t1830z`, índice documental `ontology.evidence_index` (GIN FTS + trigram) y `/api/ontology/graph` leyendo directamente de Apache AGE.
+  2. **Validación bloqueante transaccional (`graph_validator.py`):** Reglas declarativas en SQL/openCypher dentro de la misma transacción `BEGIN ... COMMIT/ROLLBACK`, auditadas en `ontology.graph_validations`.
+  3. **6 Primitivas Genéricas (`tools.py`, `agent.py`, `semantic_catalog.json`):** `inspect_semantic_catalog`, `query_gold_sql` (aislado estrictamente a `cut_t` y rol), `search_graph`, `traverse_graph` (`1 <= max_hops <= 3`), `search_evidence`/`lookup_evidence`, y `simulate_scenario` (Finanzas/Compras). Retirados `handlers_3a.py`, `handlers_3b.py`, `GoldMetricName` y `RdfQueryName`.
+  4. **Benchmark justo de 3 vías + Holdout (`ambiguous_eval.py`, `experiment_runner.py`):** Modos `ontologia`, `text_to_sql_gold` (capa semántica Gold sin grafos) y `text_to_sql_silver`, más batería `HOLDOUT_UNSEEN_SUITE` (7 casos nuevos de generalización, multi-dominio, bitemporalidad documental, linaje multi-salto, trampa no observable y RBAC indirecto).
+* **Gate 5 (`pytest tests/test_bloque_05_age_primitives.py` + regresión completa `38/38`):**
+  1. `query_gold_sql` bloquea fugas entre cortes incluso con `WHERE cut_t` explícito y aplica RBAC estricto.
+  2. `traverse_graph` rechaza `max_hops > 3` / `< 1`, resuelve linaje multi-salto en Apache AGE y bloquea nodos financieros para `Soporte`.
+  3. `build_and_publish_ontology` hace `ROLLBACK` ante nodos huérfanos sin alterar el grafo válido publicado previamente.
+  4. `text_to_sql_gold` consulta Gold + Silver sin filtro automático de corte y sin acceso a grafos/documentos; cero imports runtime de `rdflib`/`pyshacl`.
+* **Entregable de cierre:** `implementation/bitacora/bloque-05-v2-age-primitivas-completado.md` + actualización de `ESTADO.md`.
+
+---
+
+### Bloque 6 (v3) · Arquitectura Empresarial: 1 Grafo por Tenant + SCD Tipo 2 + UX Operativa («Hoy» por defecto)
+* **Referencias:** [bloque-06-v3-single-graph-scd2-completado.md](./bitacora/bloque-06-v3-single-graph-scd2-completado.md).
+* **Motivación:** Eliminar los grafos por corte (`brumaveta_corte_*`), las reconstrucciones destructivas `DROP + CREATE`, la duplicación de evidencias estables y la obligación de elegir corte en cada consulta, logrando que la topología física del PoC sea idéntica a producción en Azure.
+* **Alcance implementado:**
+  1. **1 grafo Apache AGE por empresa (`tenant_taller_brumaveta`) + SCD Tipo 2 (`graph_store.py`, `ontology.py`, `ontology_cases_3a.py`, `ontology_cases_3b.py`):** `apply_batch_scd2_in_tx` mantiene 0 duplicación en nodos estables (`273` reutilizados en `18:30`), cierra versiones mutables (`valid_to`, `is_current=false`) y abre solo deltas nuevos.
+  2. **`ontology.evidence_index` deduplicado (`db.py`, `tools.py`):** 1 registro único por documento (sin sufijos `-corte-`) filtrado por `store_id` y `known_at <= as_of AND extracted_at <= as_of` (o `is_current=TRUE`).
+  3. **Validación bloqueante SCD Tipo 2 (`graph_validator.py`):** Verifica el slice activo al `batch_as_of` en el grafo único y hace `ROLLBACK` por lote ante fallos.
+  4. **Capa Gold y experiencia operativa (`gold_stock_envejecido_cuts.sql`, `main.py`, `graph_view.py`, `index.html`, `graph.html`, `cli.py`):** `as_of`/`cut_t` opcional (por defecto estado vigente `is_current=true`), vista `Delta SCD2` en `/graph` mostrando versiones abiertas y cerradas, y columna `observed_unit_price_usd_cents` en Gold.
+* **Gate 6 (`pytest tests/test_bloque_06_single_graph_scd2.py` + regresión completa `44/44`):**
+  1. Exactamente 1 grafo AGE (`tenant_taller_brumaveta`) tras 2 y 3 lotes incrementales y 0 duplicación en entidades estables/evidencias.
+  2. Cero fugas temporales al consultar `as_of = 14:00` sobre el mismo grafo único que contiene `18:30`.
+  3. `ROLLBACK` atómico ante un lote corrupto sin alterar el estado vigente del grafo único.
+  4. Re-ejecución del benchmark justo 3 vías (`claude-haiku-5-5`, 48 corridas en Langfuse v4 limpio): **`ontologia` `15/16` (93.8%, Holdout `7/7`, Ambiguous `8/9`, `16/16` sin fuga)** vs. `text_to_sql_gold` `11/16` (68.8%) y `text_to_sql_silver` `3/16` (18.8%).
+* **Entregable de cierre:** `implementation/bitacora/bloque-06-v3-single-graph-scd2-completado.md` + actualización de `ESTADO.md`.
 
 ---
 

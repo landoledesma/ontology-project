@@ -7,12 +7,20 @@ from typing import Any, Callable, Literal
 from pydantic_ai import Agent, RunContext, UsageLimits
 from pydantic_ai.exceptions import UsageLimitExceeded
 
-from ecommerce_ontology_core.models import AgentMode, Citation, Role, RunResult, normalize_cut
+from ecommerce_ontology_core.db import get_latest_published_cut
+from ecommerce_ontology_core.models import (
+    VALID_MODES,
+    AgentMode,
+    Role,
+    RunResult,
+    normalize_agent_mode,
+    normalize_cut,
+)
 from ecommerce_ontology_core.observability import configure_observability, langfuse_trace_context
 from ecommerce_ontology_core.pricing import estimate_run_cost_usd
 from ecommerce_ontology_core.settings import Settings, get_settings
 from ecommerce_ontology_core.storage import StoragePort, get_storage
-from ecommerce_ontology_worker.glossary import glossary_prompt_block
+from ecommerce_ontology_worker.glossary import glossary_prompt_block, gold_metadata_prompt_block
 from ecommerce_ontology_worker.model_factory import ModelFactory
 from ecommerce_ontology_worker.policy import (
     AccessDeniedError,
@@ -22,16 +30,17 @@ from ecommerce_ontology_worker.policy import (
 )
 from ecommerce_ontology_worker.tools import (
     execute_evidence_lookup,
-    execute_gold_metric,
-    execute_rdf_graph_query,
+    execute_evidence_search,
+    execute_gold_sql,
+    execute_graph_search,
+    execute_graph_traverse,
+    execute_inspect_catalog,
     execute_scenario_simulation,
+    execute_sql_readonly_gold_baseline,
     execute_sql_readonly_silver,
 )
-from ecommerce_ontology_worker.handlers_3a import register_block_3a_handlers
-from ecommerce_ontology_worker.handlers_3b import register_block_3b_handlers
 
-register_block_3a_handlers()
-register_block_3b_handlers()
+ScenarioName = Literal["demand_lift_coverage", "clearance_margin_check"]
 
 
 @dataclass
@@ -52,75 +61,68 @@ class AnalystDeps:
             self.on_event(ev)
 
 
-GoldMetricName = Literal[
-    "stock_vendible",
-    "cobertura_dias",
-    "reposicion_abierta",
-    "riesgo_inventario_catalogo",
-    "reembolso_al_corte",
-    "puente_buen_fin_mx",
-    "flujo_caja_vencimiento",
-    "conciliacion_po_facturas",
-    "conciliacion_medios_meta",
-    "desempeno_pauta_canales",
-    "resumen_ejecutivo_negocio",
-    "eventos_devolucion",
-    "consulta_soporte_pedido",
-    "stock_envejecido",
-    "auditoria_3pl_resumen",
-    "embudo_cro_movil",
-    "afinidad_poscompra",
-]
-
-RdfQueryName = Literal[
-    "po_revision_evidencia",
-    "reembolso_corte",
-    "recargo_ruta",
-    "caja_y_estimaciones",
-    "cadena_po_recepciones",
-    "disputas_3pl",
-]
-
-ScenarioName = Literal["v001_demand_lift", "v076_clearance"]
-
-
-def _build_agent(mode: AgentMode, role: Role, cut_t: str, store_id: str, provider: str, model_name: str, model: Any) -> Agent[AnalystDeps, RunResult]:
+def _build_agent(
+    mode: AgentMode,
+    role: Role,
+    cut_t: str,
+    store_id: str,
+    provider: str,
+    model_name: str,
+    model: Any,
+) -> Agent[AnalystDeps, RunResult]:
+    canonical_mode = normalize_agent_mode(mode)
     context_header = (
         f"Contexto obligatorio: store_id={store_id} | role={role} | cut_t={cut_t} | corte={cut_t} | "
-        f"mode={mode} | provider={provider} | model={model_name} |"
+        f"mode={mode} | canonical_mode={canonical_mode} | provider={provider} | model={model_name} |"
     )
-    has_rdf_access = role in ("Finanzas", "Compras")
     has_sim_access = role in ("Finanzas", "Compras")
-    if mode == "ontologia":
-        role_tool_hint = (
-            "1. Usa exclusivamente las herramientas tipadas disponibles para tu rol (query_gold_metric"
-            + (", query_rdf_graph, lookup_evidence" if has_rdf_access else "")
-            + (", simulate_scenario" if has_sim_access else "")
-            + ").\n"
-            + (
-                "2. Cuando consultes dominios con evidencia documental/RDF, consulta tambien query_rdf_graph y llama a lookup_evidence(evidence_id) por cada evidence_id devuelto para incluir citas verificadas en RunResult.citations.\n"
-                if has_rdf_access
-                else "2. Tu rol opera en lente de solo lectura sobre metricas Gold autorizadas (sin acceso a finanzas/QuickBooks/COGS ni grafos financieros).\n"
-            )
-        )
+
+    shared_rules = (
+        "Reglas estrictas (identicas para todos los modos):\n"
+        f"- Respeta estrictamente el corte temporal cut_t={cut_t}: responde unicamente con informacion vigente y conocida hasta ese instante; "
+        "nunca menciones, uses ni inferas registros, revisiones ni eventos posteriores al corte.\n"
+        "- Si una entidad, documento, politica, canal, mercado, moneda o metrica no existe o no es accesible en tus fuentes disponibles, "
+        "indicalo explicitamente como 'no observable / sin datos' y JAMAS inventes cifras, politicas ni tasas de cambio.\n"
+        "- Entrega un RunResult completo con cifras exactas en metrics y summary, unidad/moneda, corte, supuestos y referencias o citas verificables a las fuentes realmente consultadas."
+    )
+
+    if canonical_mode == "ontologia":
+        sim_hint = ", simulate_scenario" if has_sim_access else ""
         system_prompt = (
-            f"Eres el Data Analyst Agent de Ecommerce Ontology para Taller Brumaveta.\n"
+            f"Eres el Data Analyst Agent para Taller Brumaveta.\n"
             f"{context_header}\n"
             f"{glossary_prompt_block(role)}\n"
-            "Reglas estrictas:\n"
-            f"{role_tool_hint}"
-            "3. Respeta estrictamente el corte T (nunca filtres datos de 18:30 al corte 14:00).\n"
-            "4. Nunca inventes cifras ni tasas FX; si falta dato o ritmo=0 reporta 'pendiente' o 'sin ritmo observable'.\n"
-            "5. Entrega RunResult completo colocando el diccionario 'value' devuelto por cada herramienta bajo su nombre de metrica en RunResult.metrics (ej. metrics['cobertura_dias'], metrics['reposicion_abierta']), con cifras exactas, unidad/moneda, corte, frescura, supuestos y citas PROV-O verificables."
+            "Capa de datos conectada: Ontologia (primitivas semanticas genericas y componibles):\n"
+            f"1. inspect_semantic_catalog(domain_filter) -> explora definiciones de negocio, columnas Gold y esquema del grafo Apache AGE.\n"
+            f"2. query_gold_sql(sql) -> ejecuta SELECT/WITH en DuckDB sobre tablas Gold autorizadas (pre-filtradas al corte cut_t={cut_t}).\n"
+            f"3. search_graph(query, label, limit) y traverse_graph(node_id, edge_types, max_hops) -> navegan relaciones multi-salto en PostgreSQL + Apache AGE (1..3 saltos, filtrado por corte y rol).\n"
+            f"4. search_evidence(query, limit) y lookup_evidence(evidence_id) -> buscan y leen pasajes exactos en evidencia/ PROV-O (PDFs, correos, politicas, filas) validando corte y rol.\n"
+            + (f"5. simulate_scenario(...) -> calculadora aritmetica explicita (is_projection=True) para proyecciones.\n" if has_sim_access else "")
+            + f"Uso de herramientas: usa unicamente las herramientas disponibles (inspect_semantic_catalog, query_gold_sql, search_graph, traverse_graph, search_evidence, lookup_evidence{sim_hint}). "
+            "Cuando la pregunta involucre documentos, politicas, correos, ordenes de compra, disputas o trazabilidad, navega el grafo o usa search_evidence y llama a lookup_evidence(evidence_id) para incluir citas verificadas en RunResult.citations.\n"
+            f"{shared_rules}"
+        )
+    elif canonical_mode == "text_to_sql_gold":
+        system_prompt = (
+            f"Eres el Data Analyst Agent para Taller Brumaveta.\n"
+            f"{context_header}\n"
+            f"{gold_metadata_prompt_block(role)}\n"
+            "Capa de datos conectada: SQL sobre tablas Gold + Silver tabulares autorizadas con metadatos de esquema (sin grafo ni documentos externos).\n"
+            "Uso de herramientas:\n"
+            "- Usa unicamente sql_readonly_query(sql) sobre las tablas Gold y Silver disponibles en DuckDB.\n"
+            "- Puedes listar todas las tablas con: SELECT table_name FROM information_schema.tables WHERE table_schema = 'main' ORDER BY table_name.\n"
+            f"{shared_rules}"
         )
     else:
         system_prompt = (
-            f"Eres un analista SQL baseline (modo text_to_sql sin glosario ni ontologia).\n"
+            f"Eres el Data Analyst Agent para Taller Brumaveta.\n"
             f"{context_header}\n"
-            "Usa unicamente sql_readonly_query sobre las tablas Silver disponibles en DuckDB.\n"
-            "Puedes descubrir tablas con: SELECT table_name FROM information_schema.tables WHERE table_schema = 'main' ORDER BY table_name\n"
+            "Capa de datos conectada: SQL sobre tablas Silver tabulares autorizadas (sin glosario, sin tablas Gold, sin grafo ni documentos externos).\n"
+            "Uso de herramientas:\n"
+            "- Usa unicamente sql_readonly_query(sql) sobre las tablas Silver disponibles en DuckDB.\n"
+            "- Puedes descubrir tablas con: SELECT table_name FROM information_schema.tables WHERE table_schema = 'main' ORDER BY table_name "
             "y columnas con: SELECT column_name, data_type FROM information_schema.columns WHERE table_name = '<tabla>'.\n"
-            "Devuelve RunResult con tus hallazgos numericos exactos en metrics y summary."
+            f"{shared_rules}"
         )
 
     agent: Agent[AnalystDeps, RunResult] = Agent(
@@ -131,132 +133,170 @@ def _build_agent(mode: AgentMode, role: Role, cut_t: str, store_id: str, provide
         retries=3,
     )
 
-    if mode == "ontologia":
+    if canonical_mode == "ontologia":
         @agent.tool
-        def query_gold_metric(
+        def inspect_semantic_catalog(
             ctx: RunContext[AnalystDeps],
-            metric: GoldMetricName,
-            variant_id: str | None = None,
-            pool_id: str | None = None,
-            purchase_order_id: str | None = None,
-            entity_id: str | None = None,
+            domain_filter: str | None = None,
         ) -> dict[str, Any]:
-            """Consulta una vista/metrica Gold en DuckDB sobre Parquet filtrada estrictamente al corte T.
+            """Inspecciona el catalogo semantico filtrado por rol: glosario de negocio, tablas/columnas Gold y esquema del grafo Apache AGE."""
+            ctx.deps.emit("tool_call", {"tool": "inspect_semantic_catalog", "domain_filter": domain_filter})
+            res = execute_inspect_catalog(ctx.deps.gate, ctx.deps.settings, domain_filter=domain_filter)
+            ctx.deps.emit(
+                "tool_result",
+                {
+                    "tool": "inspect_semantic_catalog",
+                    "tables": len(res.get("gold_tables", {})),
+                    "terms": len(res.get("terms", {})),
+                },
+            )
+            return res
 
-            Opciones de metric:
-            - 'stock_vendible' / 'cobertura_dias': inventario disponible, ritmo 7d compartido y cobertura en dias (V-001 en FBA-US).
-            - 'reposicion_abierta': orden de compra abierta y ETA vigente al corte (PO-DEMO-20261116).
-            - 'riesgo_inventario_catalogo': ranking de SKUs con menor cobertura FBA-US, PO abiertas, promociones expuestas y stock envejecido (ideal para preguntas abiertas de inventario sin SKU explicito).
-            - 'reembolso_al_corte': reembolso bitemporal Shopify al corte (entity_id='81000004668').
-            - 'puente_buen_fin_mx': cohortes comparables Buen Fin MX 2025 vs 2026 y topline por ruta.
-            - 'flujo_caja_vencimiento': saldo Checking 100, vencimiento BILL-01608 y estimacion amazon-mx.
-            - 'conciliacion_po_facturas': facturas parciales y saldos al corte para PO-00663 (BILL-00706, BILL-00712).
-            - 'conciliacion_medios_meta': conciliacion factura META-2026-11 contra gasto diario meta-us + meta-mx.
-            - 'desempeno_pauta_canales': desempeno de pauta Meta Ads vs Google Ads por campana (gasto, clics, pedidos/ventas Shopify atribuidos por UTM, ROAS Nov vs Oct y cobertura de atribucion).
-            - 'resumen_ejecutivo_negocio': foto ejecutiva global del negocio MTD Nov 2026 por ruta/mercado, ayer vs promedio 7d, avance contra metas mensuales 2026-11, top SKUs mas vendidos y alertas de cobertura.
-            - 'eventos_devolucion': fletes de retorno USD 7.35 y dictamen de politica al corte.
-            - 'consulta_soporte_pedido': lente operativa de Soporte (SLA, ticket, politica sin datos financieros).
-            - 'stock_envejecido': inventario baja rotacion V-076 (3PL-US + FBA-US, costo estandar y ritmo).
-            - 'auditoria_3pl_resumen': auditoria contractual 3PL-US (sobrepeso mal calibrado y cancelados disputables).
-            - 'embudo_cro_movil': embudo CRO movil vs escritorio en SHOP-US (P-01 vs pares).
-            - 'afinidad_poscompra': co-compra poscompra de otro producto con V-001 en Shopify.
-            """
-            ctx.deps.emit("tool_call", {"tool": "query_gold_metric", "metric": metric})
-            res = execute_gold_metric(
+        @agent.tool
+        def query_gold_sql(
+            ctx: RunContext[AnalystDeps],
+            sql: str,
+        ) -> dict[str, Any]:
+            """Ejecuta una consulta SELECT/WITH de solo lectura en DuckDB sobre vistas Gold autorizadas por rol y pre-filtradas estrictamente al corte T."""
+            ctx.deps.emit("tool_call", {"tool": "query_gold_sql", "sql": sql[:160]})
+            res = execute_gold_sql(ctx.deps.gate, ctx.deps.settings, ctx.deps.storage, sql=sql)
+            ctx.deps.emit(
+                "tool_result",
+                {
+                    "tool": "query_gold_sql",
+                    "status": res.get("status"),
+                    "rows": res.get("row_count", 0),
+                },
+            )
+            return res
+
+        @agent.tool
+        def search_graph(
+            ctx: RunContext[AnalystDeps],
+            query: str = "",
+            label: str | None = None,
+            limit: int = 20,
+        ) -> dict[str, Any]:
+            """Busca nodos en el grafo de conocimiento PostgreSQL + Apache AGE del corte T filtrado por rol (por texto en node_id/propiedades y/o etiqueta)."""
+            ctx.deps.emit("tool_call", {"tool": "search_graph", "query": query[:80], "label": label})
+            res = execute_graph_search(ctx.deps.gate, ctx.deps.settings, query=query, label=label, limit=limit)
+            ctx.deps.emit("tool_result", {"tool": "search_graph", "count": res.get("count", 0)})
+            return res
+
+        @agent.tool
+        def traverse_graph(
+            ctx: RunContext[AnalystDeps],
+            node_id: str,
+            edge_types: list[str] | None = None,
+            max_hops: int = 2,
+        ) -> dict[str, Any]:
+            """Navega relaciones multi-salto (1 <= max_hops <= 3) en Apache AGE partiendo de node_id, filtrando por corte T y rol. Devuelve nodos, aristas y evidence_ids."""
+            ctx.deps.emit(
+                "tool_call",
+                {"tool": "traverse_graph", "node_id": node_id, "max_hops": max_hops, "edge_types": edge_types},
+            )
+            res = execute_graph_traverse(
+                ctx.deps.gate,
+                ctx.deps.settings,
+                node_id=node_id,
+                edge_types=edge_types,
+                max_hops=max_hops,
+            )
+            ctx.deps.emit(
+                "tool_result",
+                {
+                    "tool": "traverse_graph",
+                    "nodes": len(res.get("nodes", [])),
+                    "edges": len(res.get("edges", [])),
+                    "evidences": len(res.get("evidence_ids", [])),
+                },
+            )
+            return res
+
+        @agent.tool
+        def search_evidence(
+            ctx: RunContext[AnalystDeps],
+            query: str,
+            limit: int = 10,
+        ) -> dict[str, Any]:
+            """Busca evidencias documentales PROV-O en ontology.evidence_index (PDFs, correos, politicas, filas) visibles al corte T y autorizadas para tu rol."""
+            ctx.deps.emit("tool_call", {"tool": "search_evidence", "query": query[:100]})
+            res = execute_evidence_search(ctx.deps.gate, ctx.deps.settings, query=query, limit=limit)
+            ctx.deps.emit("tool_result", {"tool": "search_evidence", "count": res.get("count", 0)})
+            return res
+
+        @agent.tool
+        def lookup_evidence(
+            ctx: RunContext[AnalystDeps],
+            evidence_id: str,
+        ) -> dict[str, Any]:
+            """Lee un pasaje/pagina/fila exacta de evidencia saneada PROV-O en evidencia/ revalidando rol y corte T."""
+            ctx.deps.emit("tool_call", {"tool": "lookup_evidence", "evidence_id": evidence_id})
+            res = execute_evidence_lookup(
                 ctx.deps.gate,
                 ctx.deps.settings,
                 ctx.deps.storage,
-                metric=metric,
-                variant_id=variant_id,
-                pool_id=pool_id,
-                purchase_order_id=purchase_order_id,
-                entity_id=entity_id,
+                evidence_id=evidence_id,
             )
-            ctx.deps.emit("tool_result", {"tool": "query_gold_metric", "metric": metric, "status": res.get("status")})
-            if res.get("status") == "ok" and res.get("value") is not None:
-                ctx.deps.captured_metrics[metric] = res["value"]
+            ctx.deps.emit("tool_result", {"tool": "lookup_evidence", "evidence_id": evidence_id, "status": res.get("status")})
             return res
-
-        if has_rdf_access:
-            @agent.tool
-            def query_rdf_graph(
-                ctx: RunContext[AnalystDeps],
-                query_name: RdfQueryName,
-                entity_id: str | None = None,
-            ) -> dict[str, Any]:
-                """Consulta el grafo RDF nombrado del corte T en TriG (relaciones y localizadores PROV-O).
-
-                Opciones de query_name:
-                - 'po_revision_evidencia': revisiones de ETA, PDF supplier_eta_update y correo para PO-DEMO-20261116 / V-001.
-                - 'reembolso_corte': reembolso tardio Shopify 81000004668 y evidencia al corte.
-                - 'recargo_ruta': recargo agregado CARRIER-PEAK-DEMO ($1,824), PDF y correo 3PL.
-                - 'caja_y_estimaciones': vencimiento BILL-01608 y estimacion de liquidacion amazon-mx.
-                - 'cadena_po_recepciones': recepciones parciales R-00706/R-00712 y facturas BILL-00706/00712 de PO-00663.
-                - 'disputas_3pl': disputas de sobrecobro 3PL-US respaldadas en 3pl_rate_card.
-                """
-                ctx.deps.emit("tool_call", {"tool": "query_rdf_graph", "query_name": query_name})
-                res = execute_rdf_graph_query(
-                    ctx.deps.gate,
-                    ctx.deps.settings,
-                    ctx.deps.storage,
-                    query_name=query_name,
-                    entity_id=entity_id,
-                )
-                ctx.deps.emit("tool_result", {"tool": "query_rdf_graph", "query_name": query_name, "rows": len(res.get("rows", []))})
-                return res
-
-            @agent.tool
-            def lookup_evidence(
-                ctx: RunContext[AnalystDeps],
-                evidence_id: str,
-            ) -> dict[str, Any]:
-                """Lee un pasaje/fila/pagina puntual de evidencia saneada PROV-O revalidando rol y corte T."""
-                ctx.deps.emit("tool_call", {"tool": "lookup_evidence", "evidence_id": evidence_id})
-                res = execute_evidence_lookup(
-                    ctx.deps.gate,
-                    ctx.deps.settings,
-                    ctx.deps.storage,
-                    evidence_id=evidence_id,
-                )
-                ctx.deps.emit("tool_result", {"tool": "lookup_evidence", "evidence_id": evidence_id, "status": res.get("status")})
-                return res
 
         if has_sim_access:
             @agent.tool
             def simulate_scenario(
                 ctx: RunContext[AnalystDeps],
                 scenario_type: ScenarioName,
-                variant_id: str = "V-001",
+                variant_id: str,
+                pool_id: str = "FBA-US",
+                purchase_order_id: str | None = None,
                 route_id: str = "SHOP-US",
                 demand_multiplier: float = 1.5,
                 discount_pct: float = 15.0,
                 shipping_subsidy_usd: float = 0.0,
                 target_units: int = 100,
+                list_price_usd: float | None = None,
+                min_margin_pct: float | None = None,
             ) -> dict[str, Any]:
-                """Simula escenarios explicitos (proyeccion) respetando piso 24% de promotion_policy.md."""
-                ctx.deps.emit("tool_call", {"tool": "simulate_scenario", "scenario_type": scenario_type})
+                """Simulador aritmetico generico (is_projection=True) para cualquier variante: demand_lift_coverage (cobertura vs ETA ante aceleracion de demanda) o clearance_margin_check (contribucion unitaria de liquidacion contrastada contra min_margin_pct de la politica comercial vigente; list_price_usd es opcional: si se omite, el simulador usa el precio unitario observado en Gold/ventas historicas)."""
+                ctx.deps.emit("tool_call", {"tool": "simulate_scenario", "scenario_type": scenario_type, "variant_id": variant_id})
                 res = execute_scenario_simulation(
                     ctx.deps.gate,
                     ctx.deps.settings,
                     ctx.deps.storage,
                     scenario_type=scenario_type,
                     variant_id=variant_id,
+                    pool_id=pool_id,
+                    purchase_order_id=purchase_order_id,
                     route_id=route_id,
                     demand_multiplier=demand_multiplier,
                     discount_pct=discount_pct,
                     shipping_subsidy_usd=shipping_subsidy_usd,
                     target_units=target_units,
+                    list_price_usd=list_price_usd,
+                    min_margin_pct=min_margin_pct,
                 )
                 ctx.deps.emit("tool_result", {"tool": "simulate_scenario", "scenario_type": scenario_type, "is_projection": True})
                 return res
+
+    elif canonical_mode == "text_to_sql_gold":
+        @agent.tool
+        def sql_readonly_query(
+            ctx: RunContext[AnalystDeps],
+            sql: str,
+        ) -> dict[str, Any]:
+            """Consulta SQL libre de solo lectura sobre tablas Gold + Silver autorizadas (sin filtro automatico de corte, sin grafo ni evidencia/)."""
+            ctx.deps.emit("tool_call", {"tool": "sql_readonly_query", "sql": sql[:160]})
+            res = execute_sql_readonly_gold_baseline(ctx.deps.gate, ctx.deps.settings, ctx.deps.storage, sql=sql)
+            ctx.deps.emit("tool_result", {"tool": "sql_readonly_query", "rows": res.get("row_count", 0)})
+            return res
     else:
         @agent.tool
         def sql_readonly_query(
             ctx: RunContext[AnalystDeps],
             sql: str,
         ) -> dict[str, Any]:
-            """Consulta SQL libre de solo lectura sobre Silver (modo baseline text_to_sql sin glosario ni grafo)."""
-            ctx.deps.emit("tool_call", {"tool": "sql_readonly_query", "sql": sql[:120]})
+            """Consulta SQL libre de solo lectura sobre Silver (modo baseline text_to_sql_silver sin Gold, glosario ni grafo)."""
+            ctx.deps.emit("tool_call", {"tool": "sql_readonly_query", "sql": sql[:160]})
             res = execute_sql_readonly_silver(ctx.deps.gate, ctx.deps.settings, ctx.deps.storage, sql=sql)
             ctx.deps.emit("tool_result", {"tool": "sql_readonly_query", "rows": res.get("row_count", 0)})
             return res
@@ -267,7 +307,6 @@ def _build_agent(mode: AgentMode, role: Role, cut_t: str, store_id: str, provide
 def _is_transient_llm_error(exc: Exception) -> bool:
     cls_name = type(exc).__name__.lower()
     msg = str(exc).lower()
-    # Never spin-retry on hard daily/plan quota or credit balance exhaustion
     if (
         "quotaexceeded" in cls_name
         or "exceeded your current quota" in msg
@@ -293,7 +332,7 @@ def run_analyst(
     *,
     question: str,
     role: str,
-    cut_t: str,
+    cut_t: str | None = None,
     mode: str = "ontologia",
     store_id: str = "taller-brumaveta",
     user_id: str | None = None,
@@ -312,7 +351,8 @@ def run_analyst(
     cfg = settings or get_settings()
     store = storage or get_storage(cfg)
     uid = user_id or f"demo-{str(role).lower()}"
-    canonical_cut = normalize_cut(cut_t)
+    is_current_mode = cut_t is None or not str(cut_t).strip() or str(cut_t).strip().lower() in ("latest", "current", "now", "hoy")
+    canonical_cut = get_latest_published_cut(cfg, store_id) if is_current_mode else normalize_cut(str(cut_t))
     t0 = time.perf_counter()
 
     resolved_provider = (provider_override or cfg.llm_provider).strip().lower()
@@ -369,7 +409,7 @@ def run_analyst(
                 store_id=store_id,
                 user_id=uid,
                 role=role,
-                cut_t=canonical_cut,
+                cut_t=None if is_current_mode else canonical_cut,
                 mode=mode,
                 question=question,
                 settings=cfg,
@@ -378,7 +418,7 @@ def run_analyst(
         except AccessDeniedError as exc:
             latency_ms = int((time.perf_counter() - t0) * 1000)
             denied_role: Role = role if role in ("Finanzas", "Compras", "Marketing", "Soporte") else "Soporte"  # type: ignore[assignment]
-            denied_mode: AgentMode = mode if mode in ("ontologia", "text_to_sql") else "ontologia"  # type: ignore[assignment]
+            denied_mode: AgentMode = mode if mode in VALID_MODES else "ontologia"  # type: ignore[assignment]
             denied_result = RunResult(
                 question=question,
                 store_id=store_id,
@@ -470,7 +510,6 @@ def run_analyst(
                     timeout=gate_ctx.budget.timeout_seconds,
                 )
                 output: RunResult = res.output
-                # Normalize canonical envelope metadata & ground-truth tool calls from runtime events
                 output.store_id = gate_ctx.store_id
                 output.role = gate_ctx.role
                 output.cut_t = gate_ctx.cut_t
@@ -480,7 +519,6 @@ def run_analyst(
                 actual_tools = [ev["tool"] for ev in deps.events if ev.get("type") == "tool_call" and ev.get("tool")]
                 if actual_tools and not output.tool_calls:
                     output.tool_calls = actual_tools
-                # Preserve exact typed metric dicts returned by Gold tools (prevents real LLMs from stringifying nested dicts)
                 if deps.captured_metrics:
                     merged_metrics = dict(output.metrics) if isinstance(output.metrics, dict) else {}
                     merged_metrics.update(deps.captured_metrics)
@@ -496,6 +534,7 @@ def run_analyst(
                 break
             except (UsageLimitExceeded, TimeoutError) as exc:
                 import re as _re
+
                 m_tok = _re.search(r"total_tokens=(\d+)", str(exc))
                 if m_tok:
                     tokens_used = int(m_tok.group(1))

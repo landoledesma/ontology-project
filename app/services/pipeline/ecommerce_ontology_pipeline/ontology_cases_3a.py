@@ -4,22 +4,18 @@ from pathlib import Path
 from typing import Any
 
 import duckdb
-from rdflib import Graph, Literal
-from rdflib.namespace import PROV, RDF, XSD
 
-from ecommerce_ontology_core.models import cut_slug
-from ecommerce_ontology_pipeline.ontology import BV, EO
+from ecommerce_ontology_pipeline.ontology import CutGraphBuilder
 
 
 def extend_cut_graph_cases_3a(
     con: duckdb.DuckDBPyConnection,
     canonical_cut: str,
-    g: Graph,
+    builder: CutGraphBuilder,
     silver_dir: Path,
 ) -> list[dict[str, Any]]:
-    """Add RDF entities and PROV-O evidence for Cases 2, 3, 4, and 5 strictly honoring canonical_cut."""
-    evidences: list[dict[str, Any]] = []
-    slug = cut_slug(canonical_cut)
+    """Add Apache AGE entities and PROV-O evidence for Cases 2, 3, 4, and 5 strictly honoring canonical_cut."""
+    is_snapshot = canonical_cut == "2026-11-23T14:00:00Z"
 
     existing_tables = {
         row[0]
@@ -28,7 +24,7 @@ def extend_cut_graph_cases_3a(
         ).fetchall()
     }
     if "gold_reembolsos_shopify_cuts" not in existing_tables:
-        return evidences
+        return []
 
     # Load documents strictly available at canonical_cut
     docs_parquet = (silver_dir / "operations_documents.parquet").as_posix()
@@ -58,33 +54,58 @@ def extend_cut_graph_cases_3a(
         [canonical_cut],
     ).fetchall()
     for (
-        ref_id, order_id, vid, route_id, restock_type, cur,
-        amt_minor, amt_usd, eff_at, kn_at, ext_at, src_path, src_row
+        ref_id,
+        order_id,
+        vid,
+        route_id,
+        restock_type,
+        cur,
+        amt_minor,
+        amt_usd,
+        eff_at,
+        kn_at,
+        ext_at,
+        src_path,
+        src_row,
     ) in ref_rows:
-        ord_uri = BV["order-61000044156"]
-        ref_uri = BV["refund-81000004668"]
-        ev_id = f"ev-refund-81000004668-{slug}"
-        ev_uri = BV[ev_id]
+        ord_id = "order-61000044156"
+        ref_node_id = "refund-81000004668"
+        ev_id = "ev-refund-81000004668"
+        ev_roles = ["Finanzas", "Soporte"]
 
-        g.add((ord_uri, RDF.type, EO.Pedido))
-        g.add((ord_uri, EO.usaRuta, BV[f"ruta-{route_id}"]))
-        g.add((ord_uri, EO.tieneReembolso, ref_uri))
+        builder.add_node(ord_id, "Pedido", {"order_id": order_id, "route_id": route_id, "variant_id": vid})
+        builder.add_edge(ord_id, f"ruta-{route_id}", "USA_RUTA", predicate="usaRuta")
 
-        g.add((ref_uri, RDF.type, EO.Reembolso))
-        g.add((ref_uri, EO.fechaEfectiva, Literal(eff_at, datatype=XSD.dateTime)))
-        g.add((ref_uri, EO.fechaConocimiento, Literal(kn_at, datatype=XSD.dateTime)))
-        g.add((ref_uri, EO.tipoRestock, Literal(restock_type, datatype=XSD.string)))
-        g.add((ref_uri, EO.monedaOrigen, Literal(cur, datatype=XSD.string)))
-        g.add((ref_uri, EO.montoMinor, Literal(int(amt_minor), datatype=XSD.integer)))
-        g.add((ref_uri, EO.montoUsdCents, Literal(int(amt_usd), datatype=XSD.integer)))
-        g.add((ref_uri, PROV.wasDerivedFrom, ev_uri))
+        builder.add_node(
+            ref_node_id,
+            "Reembolso",
+            {
+                "refund_id": ref_id,
+                "order_id": order_id,
+                "fechaEfectiva": eff_at,
+                "fechaConocimiento": kn_at,
+                "tipoRestock": restock_type,
+                "monedaOrigen": cur,
+                "montoMinor": int(amt_minor),
+                "montoUsdCents": int(amt_usd),
+            },
+        )
+        builder.add_edge(ord_id, ref_node_id, "TIENE_REEMBOLSO", predicate="tieneReembolso")
 
-        g.add((ev_uri, RDF.type, EO.Evidencia))
-        g.add((ev_uri, EO.rutaFuente, Literal(src_path, datatype=XSD.string)))
-        g.add((ev_uri, EO.localizador, Literal(f"line:{src_row}", datatype=XSD.string)))
-        g.add((ev_uri, EO.fechaConocimiento, Literal(kn_at, datatype=XSD.dateTime)))
+        builder.add_node(
+            ev_id,
+            "Evidencia",
+            {
+                "rutaFuente": src_path,
+                "localizador": f"line:{src_row}",
+                "fechaConocimiento": kn_at,
+                "fechaExtraccion": ext_at,
+            },
+            allowed_roles=ev_roles,
+        )
+        builder.add_edge(ref_node_id, ev_id, "WAS_DERIVED_FROM", predicate="prov:wasDerivedFrom", allowed_roles=["Finanzas"])
 
-        evidences.append(
+        builder.evidences.append(
             {
                 "evidence_id": ev_id,
                 "cut_t": canonical_cut,
@@ -98,7 +119,7 @@ def extend_cut_graph_cases_3a(
                 "sha256": None,
                 "known_at": kn_at,
                 "extracted_at": ext_at,
-                "allowed_roles": ["Finanzas", "Soporte"],
+                "allowed_roles": ev_roles,
                 "summary": f"Reembolso {ref_id} pedido {order_id}: {amt_minor} {cur} (effective={eff_at}, known={kn_at}, restock={restock_type})",
             }
         )
@@ -116,38 +137,52 @@ def extend_cut_graph_cases_3a(
     ).fetchall()
     if caja_rows:
         chk_c, b16_id, b16_due, b16_amt, b16_known, est_at, est_mxn, est_usd = caja_rows[0]
-        acct_100 = BV["cuenta-100"]
-        acct_112 = BV["cuenta-112"]
-        g.add((acct_100, RDF.type, EO.CuentaContable))
-        g.add((acct_100, EO.titulo, Literal("Checking (100)", datatype=XSD.string)))
-        if chk_c is not None:
-            g.add((acct_100, EO.saldoUsdCents, Literal(int(chk_c), datatype=XSD.integer)))
-        g.add((acct_112, RDF.type, EO.CuentaContable))
-        g.add((acct_112, EO.titulo, Literal("Amazon Mexico clearing (112)", datatype=XSD.string)))
+        acct_100 = "cuenta-100"
+        acct_112 = "cuenta-112"
+        builder.add_node(
+            acct_100,
+            "CuentaContable",
+            {
+                "titulo": "Checking (100)",
+                "saldoUsdCents": int(chk_c) if chk_c is not None else None,
+            },
+        )
+        builder.add_node(acct_112, "CuentaContable", {"titulo": "Amazon Mexico clearing (112)"})
 
-        # Settlement estimate for amazon-mx (distinct from DepositoBancario!)
+        # Settlement estimate for amazon-mx (strictly distinct from DepositoBancario!)
         if est_at:
-            est_uri = BV[f"est-amazon-mx-{slug}"]
-            est_ev_id = f"ev-settlement-est-amz-mx-{slug}"
-            est_ev_uri = BV[est_ev_id]
+            est_id = "est-amazon-mx"
+            est_ev_id = "ev-settlement-est-amz-mx-snapshot" if is_snapshot else "ev-settlement-est-amz-mx-delta"
             est_src = (
                 "raw/operations/settlement_estimates/global/snapshot-2026-11-23T140000Z/data.csv"
-                if "1400" in slug
+                if is_snapshot
                 else "raw/operations/settlement_estimates/global/delta-2026-11-23T183000Z/data.csv"
             )
-            g.add((est_uri, RDF.type, EO.EstimacionLiquidacion))
-            g.add((est_uri, EO.preveAbonoPara, acct_112))
-            g.add((est_uri, EO.fechaEsperada, Literal(est_at, datatype=XSD.dateTime)))
-            g.add((est_uri, EO.corteEstimacion, Literal(canonical_cut, datatype=XSD.dateTime)))
-            g.add((est_uri, EO.esEstimacion, Literal(True, datatype=XSD.boolean)))
-            g.add((est_uri, EO.montoMinor, Literal(int(est_mxn), datatype=XSD.integer)))
-            g.add((est_uri, PROV.wasDerivedFrom, est_ev_uri))
+            builder.add_node(
+                est_id,
+                "EstimacionLiquidacion",
+                {
+                    "fechaEsperada": est_at,
+                    "esEstimacion": True,
+                    "montoMinor": int(est_mxn),
+                    "montoUsdCents": int(est_usd) if est_usd is not None else None,
+                },
+            )
+            builder.add_edge(est_id, acct_112, "PREVE_ABONO_PARA", predicate="preveAbonoPara")
 
-            g.add((est_ev_uri, RDF.type, EO.Evidencia))
-            g.add((est_ev_uri, EO.rutaFuente, Literal(est_src, datatype=XSD.string)))
-            g.add((est_ev_uri, EO.localizador, Literal("row:2", datatype=XSD.string)))
-            g.add((est_ev_uri, EO.fechaConocimiento, Literal(canonical_cut, datatype=XSD.dateTime)))
-            evidences.append(
+            builder.add_node(
+                est_ev_id,
+                "Evidencia",
+                {
+                    "rutaFuente": est_src,
+                    "localizador": "row:2",
+                    "fechaConocimiento": canonical_cut,
+                    "fechaExtraccion": canonical_cut,
+                },
+                allowed_roles=["Finanzas"],
+            )
+            builder.add_edge(est_id, est_ev_id, "WAS_DERIVED_FROM", predicate="prov:wasDerivedFrom", allowed_roles=["Finanzas"])
+            builder.evidences.append(
                 {
                     "evidence_id": est_ev_id,
                     "cut_t": canonical_cut,
@@ -168,23 +203,36 @@ def extend_cut_graph_cases_3a(
 
         # CARRIER-PEAK-DEMO & BILL-01608 ONLY visible at 18:30 (known_at 16:30)
         if b16_id:
-            surch_uri = BV["surcharge-CARRIER-PEAK-DEMO"]
-            bill_uri = BV["bill-BILL-01608"]
-            ev_surch_id = f"ev-surcharge-carrier-peak-{slug}"
-            ev_surch_uri = BV[ev_surch_id]
+            surch_id = "surcharge-CARRIER-PEAK-DEMO"
+            bill_id_node = "bill-BILL-01608"
+            ev_surch_id = "ev-surcharge-carrier-peak"
 
-            g.add((surch_uri, RDF.type, EO.RecargoRuta))
-            g.add((surch_uri, EO.aplicaARuta, BV["ruta-SHOP-MX"]))
-            g.add((surch_uri, EO.monedaOrigen, Literal("USD", datatype=XSD.string)))
-            g.add((surch_uri, EO.montoUsdCents, Literal(int(b16_amt), datatype=XSD.integer)))
-            g.add((surch_uri, EO.fechaConocimiento, Literal(b16_known, datatype=XSD.dateTime)))
-            g.add((surch_uri, PROV.wasDerivedFrom, ev_surch_uri))
+            builder.add_node(
+                surch_id,
+                "RecargoRuta",
+                {
+                    "surcharge_id": "CARRIER-PEAK-DEMO",
+                    "route_id": "SHOP-MX",
+                    "monedaOrigen": "USD",
+                    "montoUsdCents": int(b16_amt),
+                    "fechaConocimiento": b16_known,
+                },
+            )
+            builder.add_edge(surch_id, "ruta-SHOP-MX", "APLICA_A_RUTA", predicate="aplicaARuta", allowed_roles=["Finanzas"])
 
-            g.add((ev_surch_uri, RDF.type, EO.Evidencia))
-            g.add((ev_surch_uri, EO.rutaFuente, Literal("raw/fulfillment/carrier_surcharges/3pl-us/delta-2026-11-23T183000Z/data.csv", datatype=XSD.string)))
-            g.add((ev_surch_uri, EO.localizador, Literal("row:2", datatype=XSD.string)))
-            g.add((ev_surch_uri, EO.fechaConocimiento, Literal(b16_known, datatype=XSD.dateTime)))
-            evidences.append(
+            builder.add_node(
+                ev_surch_id,
+                "Evidencia",
+                {
+                    "rutaFuente": "raw/fulfillment/carrier_surcharges/3pl-us/delta-2026-11-23T183000Z/data.csv",
+                    "localizador": "row:2",
+                    "fechaConocimiento": b16_known,
+                    "fechaExtraccion": canonical_cut,
+                },
+                allowed_roles=["Finanzas"],
+            )
+            builder.add_edge(surch_id, ev_surch_id, "WAS_DERIVED_FROM", predicate="prov:wasDerivedFrom", allowed_roles=["Finanzas"])
+            builder.evidences.append(
                 {
                     "evidence_id": ev_surch_id,
                     "cut_t": canonical_cut,
@@ -203,17 +251,38 @@ def extend_cut_graph_cases_3a(
                 }
             )
 
+            builder.add_node(
+                bill_id_node,
+                "FacturaProveedor",
+                {
+                    "bill_id": "BILL-01608",
+                    "monedaOrigen": "USD",
+                    "montoUsdCents": int(b16_amt),
+                    "fechaVencimiento": b16_due,
+                },
+                allowed_roles=["Finanzas"],
+            )
+            builder.add_edge(bill_id_node, surch_id, "DOCUMENTA_CARGO", predicate="documentaCargo", allowed_roles=["Finanzas"])
+            builder.add_edge(bill_id_node, ev_surch_id, "WAS_DERIVED_FROM", predicate="prov:wasDerivedFrom", allowed_roles=["Finanzas"])
+
             if "carrier_invoice.pdf" in docs_at_cut:
                 d = docs_at_cut["carrier_invoice.pdf"]
-                pdf_id = f"ev-carrier-invoice-p1-{slug}"
-                pdf_uri = BV[pdf_id]
-                g.add((pdf_uri, RDF.type, EO.Evidencia))
-                g.add((pdf_uri, EO.rutaFuente, Literal(d[7], datatype=XSD.string)))
-                g.add((pdf_uri, EO.localizador, Literal("page:1", datatype=XSD.string)))
-                g.add((pdf_uri, EO.fechaConocimiento, Literal(d[3], datatype=XSD.dateTime)))
-                g.add((surch_uri, PROV.wasDerivedFrom, pdf_uri))
-                g.add((bill_uri, PROV.wasDerivedFrom, pdf_uri))
-                evidences.append(
+                pdf_id = "ev-carrier-invoice-p1"
+                pdf_roles = [r.strip() for r in d[8].split(",") if r.strip()]
+                builder.add_node(
+                    pdf_id,
+                    "Evidencia",
+                    {
+                        "rutaFuente": d[7],
+                        "localizador": "page:1",
+                        "fechaConocimiento": d[3],
+                        "fechaExtraccion": d[4],
+                    },
+                    allowed_roles=pdf_roles,
+                )
+                builder.add_edge(surch_id, pdf_id, "WAS_DERIVED_FROM", predicate="prov:wasDerivedFrom", allowed_roles=["Finanzas"])
+                builder.add_edge(bill_id_node, pdf_id, "WAS_DERIVED_FROM", predicate="prov:wasDerivedFrom", allowed_roles=["Finanzas"])
+                builder.evidences.append(
                     {
                         "evidence_id": pdf_id,
                         "cut_t": canonical_cut,
@@ -227,22 +296,29 @@ def extend_cut_graph_cases_3a(
                         "sha256": d[5],
                         "known_at": d[3],
                         "extracted_at": d[4],
-                        "allowed_roles": d[8].split(","),
+                        "allowed_roles": pdf_roles,
                         "summary": "Factura carrier_invoice.pdf (pag. 1) respaldando recargo CARRIER-PEAK-DEMO USD 1,824.00.",
                     }
                 )
 
             if "email_3pl_peak_surcharge_sla.md" in docs_at_cut:
                 d = docs_at_cut["email_3pl_peak_surcharge_sla.md"]
-                m_id = f"ev-email-3pl-peak-sla-{slug}"
-                m_uri = BV[m_id]
-                g.add((m_uri, RDF.type, EO.CorreoOperativo))
-                g.add((m_uri, RDF.type, EO.Evidencia))
-                g.add((m_uri, EO.rutaFuente, Literal(d[7], datatype=XSD.string)))
-                g.add((m_uri, EO.localizador, Literal("section:body", datatype=XSD.string)))
-                g.add((m_uri, EO.fechaConocimiento, Literal(d[3], datatype=XSD.dateTime)))
-                g.add((surch_uri, PROV.wasDerivedFrom, m_uri))
-                evidences.append(
+                m_id = "ev-email-3pl-peak-sla"
+                m_roles = [r.strip() for r in d[8].split(",") if r.strip()]
+                builder.add_node(
+                    m_id,
+                    "CorreoOperativo",
+                    {
+                        "rutaFuente": d[7],
+                        "localizador": "section:body",
+                        "fechaConocimiento": d[3],
+                        "fechaExtraccion": d[4],
+                    },
+                    allowed_roles=m_roles,
+                    extra_labels=["Evidencia"],
+                )
+                builder.add_edge(surch_id, m_id, "WAS_DERIVED_FROM", predicate="prov:wasDerivedFrom", allowed_roles=["Finanzas"])
+                builder.evidences.append(
                     {
                         "evidence_id": m_id,
                         "cut_t": canonical_cut,
@@ -256,17 +332,10 @@ def extend_cut_graph_cases_3a(
                         "sha256": d[5],
                         "known_at": d[3],
                         "extracted_at": d[4],
-                        "allowed_roles": d[8].split(","),
+                        "allowed_roles": m_roles,
                         "summary": "Correo 3PL: recargo pico USD 1,824.00 (vencimiento 25 nov) y techo temporal de 10 dias SLA SHOP-MX.",
                     }
                 )
-
-            g.add((bill_uri, RDF.type, EO.FacturaProveedor))
-            g.add((bill_uri, EO.documentaCargo, surch_uri))
-            g.add((bill_uri, EO.monedaOrigen, Literal("USD", datatype=XSD.string)))
-            g.add((bill_uri, EO.montoUsdCents, Literal(int(b16_amt), datatype=XSD.integer)))
-            g.add((bill_uri, EO.fechaVencimiento, Literal(b16_due, datatype=XSD.date)))
-            g.add((bill_uri, PROV.wasDerivedFrom, ev_surch_uri))
 
     # --- CASE 5: PO-00663 -> R-00706 / R-00712 -> BILL-00706 / BILL-00712 <- BP-BILL-00712 ---
     po5_rows = con.execute(
@@ -281,33 +350,38 @@ def extend_cut_graph_cases_3a(
         [canonical_cut],
     ).fetchall()
     if po5_rows:
-        po_uri = BV["PO-00663"]
-        # Ensure PO-00663 satisfies OrdenCompraShape with a valid RevisionETA
-        rev_uri = BV[f"rev-PO-00663-{slug}"]
-        ev_split_id = f"ev-supplier-split-delivery-p1-{slug}"
-        ev_split_uri = BV[ev_split_id]
+        po_id = "PO-00663"
+        rev_id = "rev-PO-00663-20261023T1000Z"
+        ev_split_id = "ev-supplier-split-delivery-p1"
 
-        g.add((po_uri, RDF.type, EO.OrdenCompra))
-        g.add((po_uri, EO.reponeVariante, BV["var-V-001"]))
-        g.add((po_uri, EO.destinoGrupoStock, BV["grupo-3PL-US"]))
-        g.add((po_uri, EO.cantidadOrdenada, Literal(132, datatype=XSD.integer)))
-        existing_revs = list(g.objects(po_uri, EO.revisionActual))
-        if existing_revs:
-            g.add((existing_revs[0], PROV.wasDerivedFrom, ev_split_uri))
-        else:
-            g.add((po_uri, EO.revisionActual, rev_uri))
-            g.add((rev_uri, RDF.type, EO.RevisionETA))
-            g.add((rev_uri, EO.llegadaPrevista, Literal("2026-10-23T10:00:00Z", datatype=XSD.dateTime)))
-            g.add((rev_uri, EO.fechaConocimiento, Literal("2026-10-23T10:00:00Z", datatype=XSD.dateTime)))
-            g.add((rev_uri, PROV.wasDerivedFrom, ev_split_uri))
+        builder.add_node(
+            po_id,
+            "OrdenCompra",
+            {
+                "purchase_order_id": po_id,
+                "variant_id": "V-001",
+                "pool_id": "3PL-US",
+                "cantidadOrdenada": 132,
+            },
+        )
+        builder.add_edge(po_id, "var-V-001", "REPONE_VARIANTE", predicate="reponeVariante")
+        builder.add_edge(po_id, "grupo-3PL-US", "DESTINO_GRUPO_STOCK", predicate="destinoGrupoStock")
 
         if "supplier_split_delivery.pdf" in docs_at_cut:
             d = docs_at_cut["supplier_split_delivery.pdf"]
-            g.add((ev_split_uri, RDF.type, EO.Evidencia))
-            g.add((ev_split_uri, EO.rutaFuente, Literal(d[7], datatype=XSD.string)))
-            g.add((ev_split_uri, EO.localizador, Literal("page:1", datatype=XSD.string)))
-            g.add((ev_split_uri, EO.fechaConocimiento, Literal(d[3], datatype=XSD.dateTime)))
-            evidences.append(
+            sp_roles = [r.strip() for r in d[8].split(",") if r.strip()]
+            builder.add_node(
+                ev_split_id,
+                "Evidencia",
+                {
+                    "rutaFuente": d[7],
+                    "localizador": "page:1",
+                    "fechaConocimiento": d[3],
+                    "fechaExtraccion": d[4],
+                },
+                allowed_roles=sp_roles,
+            )
+            builder.evidences.append(
                 {
                     "evidence_id": ev_split_id,
                     "cut_t": canonical_cut,
@@ -321,46 +395,95 @@ def extend_cut_graph_cases_3a(
                     "sha256": d[5],
                     "known_at": d[3],
                     "extracted_at": d[4],
-                    "allowed_roles": d[8].split(","),
+                    "allowed_roles": sp_roles,
                     "summary": "Remision supplier_split_delivery.pdf (pag. 1) de PO-00663 (dos entregas parciales de 66 uds).",
                 }
             )
+
+        existing_revs = builder.has_outgoing(po_id, "REVISION_ACTUAL")
+        if existing_revs:
+            builder.add_edge(existing_revs[0], ev_split_id, "WAS_DERIVED_FROM", predicate="prov:wasDerivedFrom")
+        else:
+            builder.add_node(
+                rev_id,
+                "RevisionETA",
+                {
+                    "purchase_order_id": po_id,
+                    "llegadaPrevista": "2026-10-23T10:00:00Z",
+                    "fechaConocimiento": "2026-10-23T10:00:00Z",
+                },
+            )
+            builder.add_edge(po_id, rev_id, "REVISION_ACTUAL", predicate="revisionActual")
+            builder.add_edge(rev_id, ev_split_id, "WAS_DERIVED_FROM", predicate="prov:wasDerivedFrom")
 
         receipt_pdf_map = {
             "R-00706": "invoice_inventory_receipt_1.pdf",
             "R-00712": "invoice_inventory_receipt_2.pdf",
         }
         for (
-            po_id, rec_id, pool_id, vid, rqty, rec_at, bill_id, due_date,
-            tot_c, bal_c, pay_id, paid_at, bill_src, pay_src
+            _po_id,
+            rec_id,
+            pool_id,
+            vid,
+            rqty,
+            rec_at,
+            bill_id,
+            due_date,
+            tot_c,
+            bal_c,
+            pay_id,
+            paid_at,
+            bill_src,
+            pay_src,
         ) in po5_rows:
-            rec_uri = BV[f"rec-{rec_id}"]
-            bill_uri = BV[f"bill-{bill_id}"]
+            rec_node_id = f"rec-{rec_id}"
+            bill_node_id = f"bill-{bill_id}"
             pdf_name = receipt_pdf_map.get(rec_id, "")
-            ev_rec_id = f"ev-bill-{bill_id}-{slug}"
-            ev_rec_uri = BV[ev_rec_id]
+            ev_rec_id = f"ev-bill-{bill_id}"
 
-            g.add((po_uri, EO.tieneRecepcion, rec_uri))
-            g.add((rec_uri, RDF.type, EO.Recepcion))
-            g.add((rec_uri, EO.folioRecepcion, Literal(rec_id, datatype=XSD.string)))
-            g.add((rec_uri, EO.cantidadRecibida, Literal(int(rqty), datatype=XSD.integer)))
-            g.add((rec_uri, EO.facturadaPor, bill_uri))
-            g.add((rec_uri, PROV.wasDerivedFrom, ev_split_uri))
+            builder.add_node(
+                rec_node_id,
+                "Recepcion",
+                {
+                    "folioRecepcion": rec_id,
+                    "cantidadRecibida": int(rqty),
+                    "received_at": rec_at,
+                    "purchase_order_id": po_id,
+                },
+            )
+            builder.add_edge(po_id, rec_node_id, "TIENE_RECEPCION", predicate="tieneRecepcion")
+            builder.add_edge(rec_node_id, ev_split_id, "WAS_DERIVED_FROM", predicate="prov:wasDerivedFrom")
 
-            g.add((bill_uri, RDF.type, EO.FacturaProveedor))
-            g.add((bill_uri, EO.monedaOrigen, Literal("USD", datatype=XSD.string)))
-            g.add((bill_uri, EO.montoUsdCents, Literal(int(tot_c), datatype=XSD.integer)))
-            g.add((bill_uri, EO.saldoUsdCents, Literal(int(bal_c), datatype=XSD.integer)))
-            g.add((bill_uri, EO.fechaVencimiento, Literal(due_date, datatype=XSD.date)))
-            g.add((bill_uri, PROV.wasDerivedFrom, ev_rec_uri))
+            builder.add_node(
+                bill_node_id,
+                "FacturaProveedor",
+                {
+                    "bill_id": bill_id,
+                    "monedaOrigen": "USD",
+                    "montoUsdCents": int(tot_c),
+                    "saldoUsdCents": int(bal_c),
+                    "fechaVencimiento": due_date,
+                },
+                allowed_roles=["Finanzas", "Compras"],
+            )
+            builder.add_edge(rec_node_id, bill_node_id, "FACTURADA_POR", predicate="facturadaPor")
 
             if pdf_name and pdf_name in docs_at_cut:
                 d = docs_at_cut[pdf_name]
-                g.add((ev_rec_uri, RDF.type, EO.Evidencia))
-                g.add((ev_rec_uri, EO.rutaFuente, Literal(d[7], datatype=XSD.string)))
-                g.add((ev_rec_uri, EO.localizador, Literal("page:1", datatype=XSD.string)))
-                g.add((ev_rec_uri, EO.fechaConocimiento, Literal(d[3], datatype=XSD.dateTime)))
-                evidences.append(
+                b_roles = [r.strip() for r in d[8].split(",") if r.strip()]
+                builder.add_node(
+                    ev_rec_id,
+                    "Evidencia",
+                    {
+                        "rutaFuente": d[7],
+                        "localizador": "page:1",
+                        "fechaConocimiento": d[3],
+                        "fechaExtraccion": d[4],
+                    },
+                    allowed_roles=b_roles,
+                )
+                builder.add_edge(bill_node_id, ev_rec_id, "WAS_DERIVED_FROM", predicate="prov:wasDerivedFrom", allowed_roles=b_roles)
+                builder.evidences.append(
                     {
                         "evidence_id": ev_rec_id,
                         "cut_t": canonical_cut,
@@ -374,16 +497,21 @@ def extend_cut_graph_cases_3a(
                         "sha256": d[5],
                         "known_at": d[3],
                         "extracted_at": d[4],
-                        "allowed_roles": d[8].split(","),
-                        "summary": f"Factura {bill_id} ({pdf_name}, pag. 1) por recepcion {rec_id} ({rqty} uds): total USD {tot_c/100:.2f}, saldo={bal_c/100:.2f}.",
+                        "allowed_roles": b_roles,
+                        "summary": f"Factura {bill_id} ({pdf_name}, pag. 1) por recepcion {rec_id} ({rqty} uds): total USD {tot_c/100:.2f}.",
                     }
                 )
 
             if pay_id:
-                pay_uri = BV[f"pay-{pay_id}"]
-                g.add((pay_uri, RDF.type, EO.PagoFactura))
-                g.add((pay_uri, EO.liquidaFactura, bill_uri))
-                if paid_at:
-                    g.add((pay_uri, EO.fechaConocimiento, Literal(paid_at, datatype=XSD.dateTime)))
+                pay_node_id = f"pay-{pay_id}"
+                builder.add_node(
+                    pay_node_id,
+                    "PagoFactura",
+                    {
+                        "payment_id": pay_id,
+                        "fechaConocimiento": paid_at,
+                    },
+                )
+                builder.add_edge(pay_node_id, bill_node_id, "LIQUIDA_FACTURA", predicate="liquidaFactura", allowed_roles=["Finanzas"])
 
-    return evidences
+    return []

@@ -2,7 +2,9 @@
 
 El agente no es «un LLM suelto mirando archivos»; el **harness** es la capa de código en Python que envuelve al modelo y controla **qué puede ver, qué herramientas puede llamar, con qué glosario interpreta el negocio, qué reglas de corte respeta y cómo se evalúa antes de publicar**.
 
-> **Componente desacoplado:** Este documento es el **Plan 2**, separado del **Plan 1 (Pipeline de Datos y Ontología en [steps.md](./steps.md))**. El arnés solo consume por interfaces de solo lectura los artefactos que publica el pipeline (DuckDB/Parquet, grafos **TriG** y localizadores `PROV-O`), de modo que ambos pueden desarrollarse, versionarse y probarse por separado.
+> **Nota histórica (v1 → v2):** Este documento conserva el diseño conceptual inicial del arnés (v1, con `LangGraph` + `SPARQL`/`TriG` y benchmark de 2 vías). En la implementación vigente **v2 (Bloque 5)**, el arnés corre en **Pydantic AI** con **6 primitivas genéricas componibles** sobre **PostgreSQL + Apache AGE (openCypher)** y un **benchmark justo de 3 vías** (`ontologia` vs. `text_to_sql_gold` con acceso a la capa semántica Gold sin grafos vs. `text_to_sql_silver`) más batería **Holdout**. Consulta [SPEC.md](../implementation/SPEC.md) y [app/README.md](../app/README.md).
+
+> **Componente desacoplado:** Este documento es el **Plan 2**, separado del **Plan 1 (Pipeline de Datos y Ontología en [steps.md](./steps.md))**. El arnés solo consume por interfaces de solo lectura los artefactos que publica el pipeline (DuckDB/Parquet, grafos **PostgreSQL + Apache AGE** y localizadores `PROV-O`), de modo que ambos pueden desarrollarse, versionarse y probarse por separado.
 
 Cada documento en [`casos/`](./casos/README.md) referencia este archivo e indica únicamente qué **términos de glosario**, **consultas SQL/SPARQL**, **reglas de rol** y **pruebas de regresión** agrega al arnés.
 
@@ -46,7 +48,7 @@ Pregunta + Tienda + Rol + Corte (T) + Modo (text_to_sql | ontologia) + Modelo
   - **Soporte (consulta en solo lectura):** acceso a estado de pedido/envío/reembolso, motivos y tickets (`support/tickets`), temas de reseñas (`amazon/item_review_topics`), políticas operativas (`return_and_refund_policy.md`, `shipping_sla_policy.md`) y avisos operativos de SLA/devoluciones del 3PL (`email_3pl_peak_surcharge_sla.md`, `email_3pl_return_inspection_delta.md`); **bloqueado** para `COGS`, contribución/margen, QuickBooks, facturas de proveedor y acuerdos de compras/MOQ. *(Un intento denegado se registra en bitácora y no expone datos).*
 - **Aislamiento de corte:** Toda consulta filtra estrictamente por `extracted_at <= T` y `known_at <= T` (incluyendo tickets del delta y correos operativos), y el evaluador mantiene `expected.json` fuera del corpus accesible al agente.
 - **Presupuesto e idempotencia:** Fija topes de tiempo, pasos de herramientas y tokens/créditos por ejecución, con clave idempotente para no duplicar corridas.
-- **PoC local vs. piloto:** En la PoC local basta un filtro de contexto en Python. En piloto corre detrás de **FastAPI + Entra ID** (ver [arquitectura-harness-azure.svg](../arquitectura-azure/arquitectura-harness-azure.svg)) con aislamiento por tienda en PostgreSQL y Blob.
+- **PoC local vs. piloto:** En la PoC local basta un filtro de contexto en Python. En piloto corre detrás de **FastAPI + Entra ID** (ver [arquitectura-harness-azure.svg](../../arquitectura-azure/arquitectura-harness-azure.svg)) con aislamiento por tienda en PostgreSQL y Blob.
 
 ---
 
@@ -92,7 +94,7 @@ El modelo nunca lee `raw/` completo ni ejecuta SQL libre sin control en el modo 
 - **Bitácora estructurada por turno:** Registra actor, tienda, rol, pregunta, corte `T`, `modo` (`text_to_sql` vs. `ontologia`), `modelo` asignado por el router, versión de glosario/prompt, herramientas invocadas, citas devueltas, tokens, latencia y costo.
 - **Observabilidad y trazabilidad con *Langfuse*:**
   - Captura *traces* y *spans* por cada nodo de **LangGraph** (compuerta, router, llamadas SQL/SPARQL/PROV-O y validación Pydantic) y parámetros de inferencia (temperatura, modelo, proveedor).
-  - Permite versionar y comparar prompts/glosarios, vincular *datasets* de prueba desde [preguntas.md](../demo/preguntas.md) y guardar *scores* automáticos por caso de control (sin exponer PII ni datos crudos de `raw/`).
+  - Permite versionar y comparar prompts/glosarios, vincular *datasets* de prueba desde [preguntas.md](../../demo/preguntas.md) y guardar *scores* automáticos por caso de control (sin exponer PII ni datos crudos de `raw/`).
   - En producción Azure convive con **Application Insights / Azure Monitor** (infraestructura, alertas de disponibilidad y consumo).
 - **Compuerta de regresión y comparativa A/B (`EvaluationGate`):** Antes de publicar cualquier cambio en vistas SQL, `ontologia.ttl`, `restricciones.ttl`, glosario, skills, prompts o enrutamiento de modelos, se ejecuta la batería de regresión contra `expected.json` (reservado al evaluador) cruzando `modo × modelo`:
   - **Text-to-SQL vs. Ontología:** mide exactitud al centavo/decimal, fugas de corte (`14:00` vs. `18:30`), errores trampa (duplicación de `FBA-US`, reparto del recargo de `USD 1,824`, deduplicación de `PO-00663`) y citas verificables.
@@ -106,7 +108,7 @@ Para no gastar tiempo en interfaz ni integraciones externas antes de demostrar q
 
 ### Fase 1 · Qué probamos primero (Terminal y `EvaluationGate`)
 1. **Runner CLI de evaluación automática (`EvaluationGate`):**
-   - Un comando en terminal (ej. `python -m harness.eval --mode both --models ... --cut 2026-11-23T1400Z`) que corre en lote las 16 preguntas de [preguntas.md](../demo/preguntas.md) y los 8 casos de control contra `expected.json`.
+   - Un comando en terminal (ej. `python -m harness.eval --mode both --models ... --cut 2026-11-23T1400Z`) que corre en lote las 16 preguntas de [preguntas.md](../../demo/preguntas.md) y los 8 casos de control contra `expected.json`.
    - Entrega una tabla comparativa de **`modo` (`text_to_sql` vs. `ontologia`) × `modelo` (vía Model Routing)** midiendo exactitud al centavo/decimal, trampas evitadas, citas `PROV-O`, latencia, tokens y costo.
 2. **Terminal interactiva tipo *Claude Code* (REPL/TUI en Python):**
    - Consola local (con `rich` / `prompt_toolkit` o `textual`) para pruebas manuales e iteración rápida: eliges `rol`, `corte`, `modo` y `modelo`, envías preguntas libres y ves en vivo qué nodo de LangGraph corre, qué SQL/SPARQL llamó y la ficha final con citas. **No requiere HTML ni WebSocket.**

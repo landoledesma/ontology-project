@@ -35,6 +35,18 @@ ship_7d as (
         sum(shipments_7d_total) as fba_shipments_7d
     from {{ ref('gold_cobertura_dias_cuts') }}
     group by cut_t, variant_id
+),
+obs_price as (
+    select
+        c.cut_t,
+        l.variant_id,
+        cast(round(max(l.discounted_usd_cents * 1.0 / nullif(l.quantity, 0))) as bigint) as observed_unit_price_usd_cents
+    from cuts c
+    join read_parquet('{{ env_var("ECOM_ONTOLOGY_SILVER_DIR") }}/shopify_order_lines.parquet') l
+      on cast(l.extracted_at as timestamptz) <= c.cut_ts
+    where l.quantity > 0
+      and l.discounted_usd_cents > 0
+    group by c.cut_t, l.variant_id
 )
 select
     s.cut_t,
@@ -42,6 +54,7 @@ select
     v.sku,
     v.title,
     v.cost_usd_cents,
+    op.observed_unit_price_usd_cents,
     s.available_3pl_us,
     s.available_fba_us,
     s.available_total,
@@ -56,4 +69,5 @@ from stock_by_var s
 join {{ ref('stg_variant_mapping') }} v on v.variant_id = s.variant_id
 left join last_ship ls on ls.cut_t = s.cut_t and ls.variant_id = s.variant_id
 left join ship_7d sh on sh.cut_t = s.cut_t and sh.variant_id = s.variant_id
+left join obs_price op on op.cut_t = s.cut_t and op.variant_id = s.variant_id
 order by s.cut_t, days_since_last_shipment desc nulls first, inventory_cost_total_usd_cents desc

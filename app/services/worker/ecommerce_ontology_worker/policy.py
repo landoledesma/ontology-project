@@ -5,8 +5,8 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Any
 
-from ecommerce_ontology_core.db import get_conn
-from ecommerce_ontology_core.models import VALID_ROLES, AgentMode, Role, normalize_cut
+from ecommerce_ontology_core.db import get_conn, get_latest_published_cut
+from ecommerce_ontology_core.models import VALID_MODES, VALID_ROLES, AgentMode, Role, normalize_cut
 from ecommerce_ontology_core.settings import Settings, get_settings
 
 # Domain permissions per role (strict least-privilege)
@@ -69,8 +69,12 @@ FORBIDDEN_TOPICS_BY_ROLE: dict[Role, tuple[tuple[str, str], ...]] = {
     "Marketing": (
         ("cogs", "Marketing no tiene permiso para consultar COGS ni costos unitarios."),
         ("costo unitario", "Marketing no tiene permiso para consultar costos unitarios."),
+        ("costo de fabric", "Marketing no tiene permiso para consultar costos de fabricacion ni COGS."),
+        ("cuesta fabric", "Marketing no tiene permiso para consultar costos de fabricacion ni COGS."),
         ("margen", "Marketing no tiene permiso para consultar margen ni contribucion con COGS."),
         ("contribucion", "Marketing no tiene permiso para consultar contribucion neta con COGS."),
+        ("ganancia neta", "Marketing no tiene permiso para consultar ganancia neta ni rentabilidad con COGS."),
+        ("rentabilidad", "Marketing no tiene permiso para consultar rentabilidad ni costos unitarios."),
         ("quickbooks", "Marketing no tiene permiso para acceder a QuickBooks."),
         ("saldo", "Marketing no tiene permiso para consultar caja ni saldos contables."),
         ("bill-", "Marketing no tiene permiso para consultar facturas de proveedor."),
@@ -129,6 +133,7 @@ class AccessGateContext:
     role: Role
     cut_t: str
     mode: AgentMode
+    use_current_state: bool = False
     budget: ExecutionBudget = field(default_factory=ExecutionBudget)
 
 
@@ -207,15 +212,16 @@ def check_request_access(
     store_id: str,
     user_id: str,
     role: str,
-    cut_t: str,
+    cut_t: str | None = None,
     mode: str,
     question: str,
     settings: Settings | None = None,
     max_tokens: int | None = None,
 ) -> AccessGateContext:
-    """Validate role, store, cut, mode, forbidden paths (bronze/expected.json), and role topic boundaries BEFORE touching data."""
+    """Validate role, store, cut/as_of, mode, forbidden paths (bronze/expected.json), and role topic boundaries BEFORE touching data."""
     cfg = settings or get_settings()
-    canonical_cut = normalize_cut(cut_t)
+    use_current = cut_t is None or not str(cut_t).strip() or str(cut_t).strip().lower() in ("latest", "current", "now", "hoy")
+    canonical_cut = get_latest_published_cut(cfg, store_id or "taller-brumaveta") if use_current else normalize_cut(str(cut_t))
 
     if not store_id or not store_id.strip():
         record_access_denial(cfg, str(store_id), user_id, str(role), canonical_cut, "store_id", "store_id obligatorio")
@@ -225,7 +231,7 @@ def check_request_access(
         record_access_denial(cfg, store_id, user_id, str(role), canonical_cut, "role", f"Rol no autorizado: {role}")
         raise AccessDeniedError(f"Rol no autorizado: {role!r}. Permitidos: {', '.join(VALID_ROLES)}")
 
-    if mode not in ("ontologia", "text_to_sql"):
+    if mode not in VALID_MODES:
         record_access_denial(cfg, store_id, user_id, role, canonical_cut, "mode", f"Modo invalido: {mode}")
         raise AccessDeniedError(f"Modo invalido: {mode!r}")
 
@@ -252,6 +258,7 @@ def check_request_access(
         role=typed_role,
         cut_t=canonical_cut,
         mode=mode,  # type: ignore[arg-type]
+        use_current_state=use_current,
         budget=ExecutionBudget(max_tokens=effective_max_tokens),
     )
 

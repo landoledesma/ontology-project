@@ -7,16 +7,35 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 Role = Literal["Finanzas", "Compras", "Marketing", "Soporte"]
-AgentMode = Literal["ontologia", "text_to_sql"]
+AgentMode = Literal["ontologia", "text_to_sql_gold", "text_to_sql_silver", "text_to_sql"]
+CanonicalAgentMode = Literal["ontologia", "text_to_sql_gold", "text_to_sql_silver"]
 StorageContainer = Literal["bronze", "silver", "gold", "evidencia"]
 
 VALID_ROLES: tuple[Role, ...] = ("Finanzas", "Compras", "Marketing", "Soporte")
+VALID_MODES: tuple[AgentMode, ...] = ("ontologia", "text_to_sql_gold", "text_to_sql_silver", "text_to_sql")
 
+
+def normalize_agent_mode(mode: str) -> CanonicalAgentMode:
+    """Normalize AgentMode, mapping legacy alias 'text_to_sql' -> 'text_to_sql_silver'."""
+    m = mode.strip().lower()
+    if m == "text_to_sql":
+        return "text_to_sql_silver"
+    if m in ("ontologia", "text_to_sql_gold", "text_to_sql_silver"):
+        return m  # type: ignore[return-value]
+    raise ValueError(f"Modo invalido: {mode!r}. Permitidos: {', '.join(VALID_MODES)}")
+
+DEFAULT_STORE_ID = "taller-brumaveta"
 CUT_BEFORE = "2026-11-23T14:00:00Z"
 CUT_AFTER = "2026-11-23T18:30:00Z"
+DEFAULT_LATEST_CUT = CUT_AFTER
 
 GRAPH_URI_PREFIX = "https://ecommerce-ontology.example/brumaveta/"
 ONTOLOGY_URI_PREFIX = "https://ecommerce-ontology.example/ontology#"
+
+
+def tenant_graph_uri(store_id: str = DEFAULT_STORE_ID) -> str:
+    slug = store_id.strip().lower().replace("_", "-")
+    return f"https://ecommerce-ontology.example/tenant/{slug}"
 
 
 def normalize_cut(cut_t: str) -> str:

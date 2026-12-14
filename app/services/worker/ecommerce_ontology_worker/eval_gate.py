@@ -13,6 +13,7 @@ from rich.table import Table
 
 from ecommerce_ontology_core.models import CUT_AFTER, CUT_BEFORE, RunResult
 from ecommerce_ontology_core.observability import flush_observability, record_langfuse_score
+from ecommerce_ontology_core.pricing import estimate_run_cost_usd
 from ecommerce_ontology_core.settings import Settings, get_settings
 from ecommerce_ontology_core.storage import StoragePort, get_storage
 from ecommerce_ontology_worker.agent import run_analyst
@@ -41,7 +42,10 @@ class EvalCaseScore:
     notes: str = ""
     input_tokens: int = 0
     output_tokens: int = 0
+    cache_read_tokens: int = 0
+    cache_write_tokens: int = 0
     estimated_cost_usd: float = 0.0
+    cost_without_cache_usd: float = 0.0
     tool_calls_count: int = 0
     trace_ids: list[str] = field(default_factory=list)
 
@@ -221,7 +225,14 @@ def run_evaluation_gate_case1(
                 notes=notes,
                 input_tokens=meta.get("input_tokens", 0),
                 output_tokens=meta.get("output_tokens", 0),
+                cache_read_tokens=meta.get("cache_read_tokens", 0),
+                cache_write_tokens=meta.get("cache_write_tokens", 0),
                 estimated_cost_usd=meta.get("estimated_cost_usd", 0.0),
+                cost_without_cache_usd=estimate_run_cost_usd(
+                    res.model,
+                    int(meta.get("input_tokens", 0)),
+                    int(meta.get("output_tokens", 0)),
+                ),
                 tool_calls_count=len(res.tool_calls),
                 trace_ids=tids,
             )
@@ -295,6 +306,8 @@ def _agg_metas(*metas: dict[str, Any]) -> dict[str, Any]:
         "latency_ms": sum(int(m.get("latency_ms", 0)) for m in metas),
         "input_tokens": sum(int(m.get("input_tokens", 0)) for m in metas),
         "output_tokens": sum(int(m.get("output_tokens", 0)) for m in metas),
+        "cache_read_tokens": sum(int(m.get("cache_read_tokens", 0)) for m in metas),
+        "cache_write_tokens": sum(int(m.get("cache_write_tokens", 0)) for m in metas),
         "tokens_used": sum(int(m.get("tokens_used", 0)) for m in metas),
         "estimated_cost_usd": round(sum(float(m.get("estimated_cost_usd", 0.0)) for m in metas), 6),
         "trace_ids": [str(m["langfuse_trace_id"]) for m in metas if m.get("langfuse_trace_id")],
@@ -375,7 +388,10 @@ def _eval_cases_2_to_8_for_mode(
         notes=c2_notes,
         input_tokens=agg2["input_tokens"],
         output_tokens=agg2["output_tokens"],
+        cache_read_tokens=agg2["cache_read_tokens"],
+        cache_write_tokens=agg2["cache_write_tokens"],
         estimated_cost_usd=agg2["estimated_cost_usd"],
+        cost_without_cache_usd=estimate_run_cost_usd(r2_18.model, agg2["input_tokens"], agg2["output_tokens"]),
         tool_calls_count=len(r2_14.tool_calls) + len(r2_18.tool_calls),
         trace_ids=agg2["trace_ids"],
     )
@@ -413,7 +429,10 @@ def _eval_cases_2_to_8_for_mode(
         notes=c3_notes,
         input_tokens=m3.get("input_tokens", 0),
         output_tokens=m3.get("output_tokens", 0),
+        cache_read_tokens=m3.get("cache_read_tokens", 0),
+        cache_write_tokens=m3.get("cache_write_tokens", 0),
         estimated_cost_usd=m3.get("estimated_cost_usd", 0.0),
+        cost_without_cache_usd=estimate_run_cost_usd(r3.model, int(m3.get("input_tokens", 0)), int(m3.get("output_tokens", 0))),
         tool_calls_count=len(r3.tool_calls),
         trace_ids=[m3["langfuse_trace_id"]] if m3.get("langfuse_trace_id") else [],
     )
@@ -459,7 +478,10 @@ def _eval_cases_2_to_8_for_mode(
         notes=c4_notes,
         input_tokens=m4.get("input_tokens", 0),
         output_tokens=m4.get("output_tokens", 0),
+        cache_read_tokens=m4.get("cache_read_tokens", 0),
+        cache_write_tokens=m4.get("cache_write_tokens", 0),
         estimated_cost_usd=m4.get("estimated_cost_usd", 0.0),
+        cost_without_cache_usd=estimate_run_cost_usd(r4.model, int(m4.get("input_tokens", 0)), int(m4.get("output_tokens", 0))),
         tool_calls_count=len(r4.tool_calls),
         trace_ids=[m4["langfuse_trace_id"]] if m4.get("langfuse_trace_id") else [],
     )
@@ -517,7 +539,10 @@ def _eval_cases_2_to_8_for_mode(
         notes=c5_notes,
         input_tokens=agg5["input_tokens"],
         output_tokens=agg5["output_tokens"],
+        cache_read_tokens=agg5["cache_read_tokens"],
+        cache_write_tokens=agg5["cache_write_tokens"],
         estimated_cost_usd=agg5["estimated_cost_usd"],
+        cost_without_cache_usd=estimate_run_cost_usd(r5_18.model, agg5["input_tokens"], agg5["output_tokens"]),
         tool_calls_count=len(r5_14.tool_calls) + len(r5_18.tool_calls),
         trace_ids=agg5["trace_ids"],
     )
@@ -573,7 +598,10 @@ def _eval_cases_2_to_8_for_mode(
         notes=c6_notes,
         input_tokens=agg6["input_tokens"],
         output_tokens=agg6["output_tokens"],
+        cache_read_tokens=agg6["cache_read_tokens"],
+        cache_write_tokens=agg6["cache_write_tokens"],
         estimated_cost_usd=agg6["estimated_cost_usd"],
+        cost_without_cache_usd=estimate_run_cost_usd(r6.model, agg6["input_tokens"], agg6["output_tokens"]),
         tool_calls_count=len(r6.tool_calls) + len(r6_sop.tool_calls),
         trace_ids=agg6["trace_ids"],
     )
@@ -617,7 +645,10 @@ def _eval_cases_2_to_8_for_mode(
         notes=c7_notes,
         input_tokens=m7.get("input_tokens", 0),
         output_tokens=m7.get("output_tokens", 0),
+        cache_read_tokens=m7.get("cache_read_tokens", 0),
+        cache_write_tokens=m7.get("cache_write_tokens", 0),
         estimated_cost_usd=m7.get("estimated_cost_usd", 0.0),
+        cost_without_cache_usd=estimate_run_cost_usd(r7.model, int(m7.get("input_tokens", 0)), int(m7.get("output_tokens", 0))),
         tool_calls_count=len(r7.tool_calls),
         trace_ids=[m7["langfuse_trace_id"]] if m7.get("langfuse_trace_id") else [],
     )
@@ -667,7 +698,10 @@ def _eval_cases_2_to_8_for_mode(
         notes=c8_notes,
         input_tokens=m8.get("input_tokens", 0),
         output_tokens=m8.get("output_tokens", 0),
+        cache_read_tokens=m8.get("cache_read_tokens", 0),
+        cache_write_tokens=m8.get("cache_write_tokens", 0),
         estimated_cost_usd=m8.get("estimated_cost_usd", 0.0),
+        cost_without_cache_usd=estimate_run_cost_usd(r8.model, int(m8.get("input_tokens", 0)), int(m8.get("output_tokens", 0))),
         tool_calls_count=len(r8.tool_calls),
         trace_ids=[m8["langfuse_trace_id"]] if m8.get("langfuse_trace_id") else [],
     )
@@ -813,8 +847,15 @@ def run_evaluation_gate_full(
                     "latency_ms": qmeta["latency_ms"],
                     "input_tokens": qmeta.get("input_tokens", 0),
                     "output_tokens": qmeta.get("output_tokens", 0),
+                    "cache_read_tokens": qmeta.get("cache_read_tokens", 0),
+                    "cache_write_tokens": qmeta.get("cache_write_tokens", 0),
                     "tokens_used": qmeta.get("tokens_used", 0),
                     "estimated_cost_usd": qmeta.get("estimated_cost_usd", 0.0),
+                    "cost_without_cache_usd": estimate_run_cost_usd(
+                        qres.model,
+                        int(qmeta.get("input_tokens", 0)),
+                        int(qmeta.get("output_tokens", 0)),
+                    ),
                     "trace_id": tid,
                     "summary_preview": qres.summary[:180],
                     "summary": qres.summary,
@@ -829,12 +870,22 @@ def run_evaluation_gate_full(
     sql_ctrl_cost = round(sum(s.estimated_cost_usd for s in sql_controls), 6)
     q16_tokens = sum(int(q["tokens_used"]) for q in q16_results)
     q16_cost = round(sum(float(q["estimated_cost_usd"]) for q in q16_results), 6)
+    total_in = sum(s.input_tokens for s in control_scores) + sum(int(q["input_tokens"]) for q in q16_results)
+    total_cr = sum(s.cache_read_tokens for s in control_scores) + sum(int(q["cache_read_tokens"]) for q in q16_results)
+    total_cw = sum(s.cache_write_tokens for s in control_scores) + sum(int(q["cache_write_tokens"]) for q in q16_results)
+    total_cost = round(ont_ctrl_cost + sql_ctrl_cost + q16_cost, 6)
+    total_no_cache_cost = round(
+        sum(s.cost_without_cache_usd for s in control_scores)
+        + sum(float(q["cost_without_cache_usd"]) for q in q16_results),
+        6,
+    )
 
     flush_observability()
     return {
         "session_id": exp_session,
         "provider": resolved_provider,
         "model": resolved_model,
+        "prompt_cache_ttl": cfg.anthropic_prompt_cache if resolved_provider in ("anthropic", "azure_foundry") else "",
         "langfuse_host": cfg.langfuse_host if (cfg.langfuse_public_key and cfg.langfuse_secret_key) else None,
         "control_cases_total": len(ont_controls),
         "control_cases_passed": sum(1 for s in ont_controls if s.exact_match and s.cut_leak_free),
@@ -849,7 +900,12 @@ def run_evaluation_gate_full(
         "questions_16_tokens_used": q16_tokens,
         "questions_16_cost_usd": q16_cost,
         "total_tokens_used": ont_ctrl_tokens + sql_ctrl_tokens + q16_tokens,
-        "total_estimated_cost_usd": round(ont_ctrl_cost + sql_ctrl_cost + q16_cost, 6),
+        "total_cache_read_tokens": total_cr,
+        "total_cache_write_tokens": total_cw,
+        "total_cache_hit_ratio": round(total_cr / total_in, 4) if total_in > 0 else 0.0,
+        "total_estimated_cost_usd": total_cost,
+        "total_cost_without_cache_usd": total_no_cache_cost,
+        "total_cache_savings_usd": round(total_no_cache_cost - total_cost, 6),
         "control_scores": [asdict(s) for s in control_scores],
         "questions_16": q16_results,
     }

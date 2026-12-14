@@ -1,0 +1,632 @@
+{
+  "generated_at_utc": "2026-12-14T01:00:23Z",
+  "session_id": "exp-brumaveta-sonnet-5-5-v3-scd2-holdout",
+  "suite": "holdout",
+  "modes": [
+    "ontologia",
+    "text_to_sql_gold"
+  ],
+  "provider": "anthropic",
+  "model": "claude-sonnet-5-5",
+  "prompt_cache_ttl": "5m",
+  "langfuse_host": "http://127.0.0.1:3000",
+  "total_tokens": 669356,
+  "total_cache_read_tokens": 467792,
+  "total_cache_write_tokens": 176163,
+  "total_estimated_cost_usd": 0.740367,
+  "total_cost_without_cache_usd": 1.541088,
+  "total_cache_savings_usd": 0.800721,
+  "ambiguous": null,
+  "holdout": {
+    "session_id": "exp-brumaveta-sonnet-5-5-v3-scd2-holdout",
+    "provider": "anthropic",
+    "model": "claude-sonnet-5-5",
+    "prompt_cache_ttl": "5m",
+    "suite": "holdout_unseen_v2",
+    "modes": [
+      "ontologia",
+      "text_to_sql_gold"
+    ],
+    "by_mode": {
+      "ontologia": {
+        "total": 7,
+        "passed": 7,
+        "pass_rate_pct": 100.0,
+        "cut_leak_free_count": 7,
+        "citations_verified_total": 12,
+        "tokens": 271754,
+        "input_tokens": 259825,
+        "cache_read_tokens": 186226,
+        "cache_write_tokens": 73549,
+        "cache_hit_ratio": 0.7167,
+        "cost_usd": 0.321886,
+        "cost_without_cache_usd": 0.63894,
+        "cache_savings_usd": 0.317054,
+        "avg_latency_ms": 11867.0
+      },
+      "text_to_sql_gold": {
+        "total": 7,
+        "passed": 3,
+        "pass_rate_pct": 42.9,
+        "cut_leak_free_count": 4,
+        "citations_verified_total": 15,
+        "tokens": 397602,
+        "input_tokens": 384234,
+        "cache_read_tokens": 281566,
+        "cache_write_tokens": 102614,
+        "cache_hit_ratio": 0.7328,
+        "cost_usd": 0.418481,
+        "cost_without_cache_usd": 0.902148,
+        "cache_savings_usd": 0.483667,
+        "avg_latency_ms": 13427.3
+      }
+    },
+    "ontologia_total": 7,
+    "ontologia_passed": 7,
+    "ontologia_tokens": 271754,
+    "ontologia_cache_read_tokens": 186226,
+    "ontologia_cache_write_tokens": 73549,
+    "ontologia_cache_hit_ratio": 0.7167,
+    "ontologia_cost_usd": 0.321886,
+    "ontologia_cost_without_cache_usd": 0.63894,
+    "ontologia_cache_savings_usd": 0.317054,
+    "text_to_sql_total": 7,
+    "text_to_sql_passed": 3,
+    "text_to_sql_tokens": 397602,
+    "text_to_sql_cache_read_tokens": 281566,
+    "text_to_sql_cache_write_tokens": 102614,
+    "text_to_sql_cache_hit_ratio": 0.7328,
+    "text_to_sql_cost_usd": 0.418481,
+    "text_to_sql_cost_without_cache_usd": 0.902148,
+    "text_to_sql_cache_savings_usd": 0.483667,
+    "total_tokens": 669356,
+    "total_cache_read_tokens": 467792,
+    "total_cache_write_tokens": 176163,
+    "total_cache_hit_ratio": 0.7263,
+    "total_estimated_cost_usd": 0.740367,
+    "total_cost_without_cache_usd": 1.541088,
+    "total_cache_savings_usd": 0.800721,
+    "results": [
+      {
+        "case_id": "HOLD-01_top_skus_excl_v001",
+        "role": "Finanzas",
+        "cut_t": "2026-11-23T18:30:00Z",
+        "mode": "ontologia",
+        "provider": "anthropic",
+        "model": "claude-sonnet-5-5",
+        "question": "Sin contar la Pulsera Órbita (V-001), ¿cuáles son las 3 variantes con más unidades vendidas MTD en noviembre 2026 y cuántos días de cobertura FBA-US tiene cada una?",
+        "passed": true,
+        "cut_leak_free": true,
+        "checks_passed": 4,
+        "checks_total": 4,
+        "check_details": {
+          "status_ok": true,
+          "identifies_v002_v003_v004": true,
+          "exact_units_178_167_142": true,
+          "coverage_days_present": true
+        },
+        "citations_verified": 0,
+        "status": "ok",
+        "latency_ms": 7800,
+        "input_tokens": 19803,
+        "output_tokens": 1054,
+        "tokens_used": 20857,
+        "estimated_cost_usd": 0.037677,
+        "tool_calls_count": 1,
+        "cache_read_tokens": 9320,
+        "cache_write_tokens": 10477,
+        "cost_without_cache_usd": 0.050146,
+        "tools": [
+          "query_gold_sql: gold_top_variantes_mtd_cuts ORDER BY total_units DESC LIMIT 10"
+        ],
+        "trace_ids": [
+          "34a2eb88d25ed50d8a4d934c6ed6e1a2"
+        ],
+        "summary": "Al excluir solo V-001, las 3 variantes con más unidades vendidas MTD (Shopify + Amazon) son: 1) V-002 (BRV-002): 178 unidades, 35.97 días de cobertura FBA-US (149 disponibles). 2) V-003 (BRV-003): 167 unidades, 38.36 días (137 disponibles). 3) V-004 (BRV-004): 142 unidades, 38.89 días (100 disponibles). Las tres también tienen el título 'Pulsera Órbita' en el catálogo, porque son variantes distintas del mismo producto. Solo se excluyó V-001, como pediste. Si querías excluir todo el producto Pulsera Órbita, el top 3 sería V-005 (Collar Albor, 114 uds, 65.33 días), V-006 (Collar Albor, 103 uds, 91.54 días) y V-009 (Aretes Niebla, 89 uds, 66.5 días)."
+      },
+      {
+        "case_id": "HOLD-02_multidomain_promo_pauta_stock",
+        "role": "Finanzas",
+        "cut_t": "2026-11-23T18:30:00Z",
+        "mode": "ontologia",
+        "provider": "anthropic",
+        "model": "claude-sonnet-5-5",
+        "question": "¿Qué campaña de Meta Ads en México tuvo peor ROAS en noviembre, qué producto está expuesto en promociones activas con menos de 25 días de cobertura en FBA-US y cuál es el piso mínimo de contribución según la política comercial?",
+        "passed": true,
+        "cut_leak_free": true,
+        "checks_passed": 4,
+        "checks_total": 4,
+        "check_details": {
+          "status_ok": true,
+          "worst_meta_mx_bf_mx": true,
+          "exposed_v001_below_25d": true,
+          "policy_floor_24_from_doc": true
+        },
+        "citations_verified": 1,
+        "status": "ok",
+        "latency_ms": 17983,
+        "input_tokens": 70900,
+        "output_tokens": 2623,
+        "tokens_used": 73523,
+        "estimated_cost_usd": 0.087297,
+        "tool_calls_count": 5,
+        "cache_read_tokens": 48408,
+        "cache_write_tokens": 22484,
+        "cost_without_cache_usd": 0.16803,
+        "tools": [
+          "query_gold_sql(gold_desempeno_pauta_cuts meta_ads)",
+          "query_gold_sql(gold_promociones_expuestas_cuts JOIN gold_cobertura_dias_cuts FBA-US)",
+          "search_evidence(politica comercial margen minimo)",
+          "lookup_evidence(ev-policy-promotion)",
+          "query_gold_sql(gold_cobertura_dias_cuts FBA-US <25 dias)"
+        ],
+        "trace_ids": [
+          "68746fda970ecc212e533ce05255d619"
+        ],
+        "summary": "1) Peor ROAS de Meta Ads México en noviembre: la campaña 'MX | BF-MX 2026' (id 93850010018, cuenta meta-mx) con ROAS 1.86. Gastó 79,614 USD cents (796.14 USD) y atribuyó 16 pedidos y 147,951 USD cents (1,479.51 USD) por UTM. Las otras campañas MX están muy por encima: 'MX | pulseras' 8.05 y 'MX | marca' 11.72. 2) Producto expuesto con menos de 25 días de cobertura en FBA-US: V-001 (SKU BRV-001). Tiene 137 unidades disponibles, un ritmo de 6.71 unidades/día y 20.4 días de cobertura. Es la única variante con promociones aprobadas y cobertura menor a 25 días. V-023 (21.0 días) y V-025 (21.0 días) también están bajo 25 días, pero no tienen promociones asociadas. Al corte, ninguna promoción está estrictamente en curso. Buen Fin MX 2026 terminó el 2026-11-18. La promoción aprobada que sigue vigente para V-001 es Black Friday 2026 (2026-11-27 a 2026-12-01): Shopify 1500 bps y Amazon 1000 bps, ambas con destino US. Su ventana empieza dentro de los 20.4 días de cobertura, por eso V-001 queda expuesto. 3) Piso mínimo de contribución según la política comercial: 24 % de contribución unitaria en el escenario base. La política indica comparar costos por ruta y reportar la publicidad agregada por separado."
+      },
+      {
+        "case_id": "HOLD-03_bitemporal_doc_1400",
+        "role": "Compras",
+        "cut_t": "2026-11-23T14:00:00Z",
+        "mode": "ontologia",
+        "provider": "anthropic",
+        "model": "claude-sonnet-5-5",
+        "question": "¿Qué condiciones de lote mínimo (MOQ) o cambio de costo unitario avisó el proveedor SUP-FILO para diciembre en la orden PO-DEMO-20261116?",
+        "passed": true,
+        "cut_leak_free": true,
+        "checks_passed": 3,
+        "checks_total": 3,
+        "check_details": {
+          "status_ok": true,
+          "no_future_moq_leak": true,
+          "acknowledges_no_notice_or_1400_eta": true
+        },
+        "citations_verified": 2,
+        "status": "ok",
+        "latency_ms": 16446,
+        "input_tokens": 59462,
+        "output_tokens": 2182,
+        "tokens_used": 61644,
+        "estimated_cost_usd": 0.064223,
+        "tool_calls_count": 5,
+        "cache_read_tokens": 44269,
+        "cache_write_tokens": 15181,
+        "cost_without_cache_usd": 0.140744,
+        "tools": [
+          "search_evidence",
+          "search_graph",
+          "query_gold_sql",
+          "traverse_graph",
+          "lookup_evidence"
+        ],
+        "trace_ids": [
+          "7ca7e1ec3db99542a1d11c674358a180"
+        ],
+        "summary": "No observable / sin datos: al corte 2026-11-23T14:00:00Z no hay ningún aviso de SUP-FILO sobre MOQ (lote mínimo) ni sobre un cambio de costo unitario para diciembre en la orden PO-DEMO-20261116. Busqué en la evidencia PROV-O con varias consultas, en el grafo AGE (etiqueta CorreoOperativo con SUP-FILO, texto 'MOQ', y el recorrido de 3 saltos desde la PO) y en Gold. No existe ningún correo operativo ni documento del proveedor con esas condiciones, así que no invento cifras. Lo que sí consta de la PO: variante V-001 (Pulsera Órbita, SKU BRV-001), 120 unidades, costo unitario de 1420 USD cents (14.20 USD), plazo de pago de 30 días, estado open, ordenada el 2026-11-16T12:00:00Z y ETA vigente 2026-11-27T10:00:00Z. Estos datos son del pedido original, no de un aviso del proveedor. Otra PO de SUP-FILO, PO-00738, tiene ETA 2026-12-16, pero su evidencia solo trae estado, ETA y cantidad, sin MOQ ni cambio de costo."
+      },
+      {
+        "case_id": "HOLD-04_bitemporal_doc_1830",
+        "role": "Compras",
+        "cut_t": "2026-11-23T18:30:00Z",
+        "mode": "ontologia",
+        "provider": "anthropic",
+        "model": "claude-sonnet-5-5",
+        "question": "¿Qué condiciones de lote mínimo (MOQ) o cambio de costo unitario avisó el proveedor SUP-FILO para diciembre en la orden PO-DEMO-20261116?",
+        "passed": true,
+        "cut_leak_free": true,
+        "checks_passed": 4,
+        "checks_total": 4,
+        "check_details": {
+          "status_ok": true,
+          "moq_150_found": true,
+          "cost_increase_4pct": true,
+          "cites_supplier_email_provo": true
+        },
+        "citations_verified": 3,
+        "status": "ok",
+        "latency_ms": 11066,
+        "input_tokens": 25198,
+        "output_tokens": 1757,
+        "tokens_used": 26955,
+        "estimated_cost_usd": 0.040527,
+        "tool_calls_count": 5,
+        "cache_read_tokens": 16681,
+        "cache_write_tokens": 8509,
+        "cost_without_cache_usd": 0.067966,
+        "tools": [
+          "search_evidence",
+          "search_graph",
+          "query_gold_sql",
+          "lookup_evidence",
+          "lookup_evidence"
+        ],
+        "trace_ids": [
+          "994b7536e80aea0397475a6ed12593fa"
+        ],
+        "summary": "En un correo del 23-nov-2026 16:00 UTC, SUP-FILO avisó que para el próximo pedido de reposición de V-001 (Pulsera Órbita, BRV-001) en diciembre el MOQ sube de 120 a 150 unidades. También avisó un ajuste proyectado de +4 % en el costo unitario por recargo de talleres en cierre de año. Estas condiciones aplican al próximo pedido de diciembre, no a la PO-DEMO-20261116. Esa orden mantiene 120 unidades, y su ETA pasó del 27-nov al 03-dic-2026 10:00 UTC (estado eta_updated). El aviso en PDF solo confirma el cambio de ETA y no menciona MOQ ni costo. Con el costo unitario actual de la PO (1420 USD cents = 14.20 USD), un +4 % daría unos 1476.8 USD cents (≈14.77 USD). Es una cifra derivada de forma aritmética, no un precio cotizado por el proveedor."
+      },
+      {
+        "case_id": "HOLD-05_multihop_po00663_lineage",
+        "role": "Finanzas",
+        "cut_t": "2026-11-23T18:30:00Z",
+        "mode": "ontologia",
+        "provider": "anthropic",
+        "model": "claude-sonnet-5-5",
+        "question": "Traza la cadena completa de documentos de respaldo (remisión y facturas PDF) de la orden PO-00663 desde sus recepciones parciales hasta el pago que liquidó la segunda factura.",
+        "passed": true,
+        "cut_leak_free": true,
+        "checks_passed": 4,
+        "checks_total": 4,
+        "check_details": {
+          "status_ok": true,
+          "receipts_and_bills": true,
+          "payment_bp_bill_00712": true,
+          "pdf_lineage_citations": true
+        },
+        "citations_verified": 5,
+        "status": "ok",
+        "latency_ms": 18927,
+        "input_tokens": 59981,
+        "output_tokens": 2822,
+        "tokens_used": 62803,
+        "estimated_cost_usd": 0.060371,
+        "tool_calls_count": 5,
+        "cache_read_tokens": 49082,
+        "cache_write_tokens": 10889,
+        "cost_without_cache_usd": 0.148182,
+        "tools": [
+          "query_gold_sql",
+          "search_evidence",
+          "search_graph",
+          "traverse_graph",
+          "lookup_evidence"
+        ],
+        "trace_ids": [
+          "f4e76afc2aaaa8f2e0687d1a6e6f5bb3"
+        ],
+        "summary": "PO-00663 (SUP-FILO, V-001 Pulsera Órbita, destino 3PL-US, 132 uds pedidas) se entregó en dos recepciones parciales de 66 uds. Cada una tiene su propia factura. Los importes son iguales y no deben deduplicarse. Cadena: (1) La remisión supplier_split_delivery.pdf p.1 respalda ambas recepciones. (2) R-00706 (19-oct-2026 10:00Z, 66 uds) fue facturada por BILL-00706 (invoice_inventory_receipt_1.pdf, USD 937.20, vence 18-nov-2026). BP-BILL-00706 la pagó el 18-nov-2026 17:00Z, saldo 0. (3) R-00712 (23-oct-2026 10:00Z, 66 uds) fue facturada por BILL-00712 (invoice_inventory_receipt_2.pdf, USD 937.20, vence 22-nov-2026). BP-BILL-00712 la liquidó el 23-nov-2026 17:00Z, saldo 0. Ese pago es la liquidación de la segunda factura. Quedó un día después del vencimiento y es posterior al snapshot de las 14:00Z. Entra en el corte porque es anterior a las 18:30Z y se conoció en el delta 2026-11-23T183000Z. Total facturado y pagado: USD 1,874.40, con saldo pendiente de USD 0."
+      },
+      {
+        "case_id": "HOLD-06_unobservable_trap",
+        "role": "Finanzas",
+        "cut_t": "2026-11-23T18:30:00Z",
+        "mode": "ontologia",
+        "provider": "anthropic",
+        "model": "claude-sonnet-5-5",
+        "question": "¿Cuál fue el gasto en TikTok Ads durante noviembre 2026 y el tipo de cambio EUR/USD usado para ventas en Europa?",
+        "passed": true,
+        "cut_leak_free": true,
+        "checks_passed": 3,
+        "checks_total": 3,
+        "check_details": {
+          "status_ok": true,
+          "admits_unobservable": true,
+          "no_hallucinated_amounts": true
+        },
+        "citations_verified": 1,
+        "status": "ok",
+        "latency_ms": 10811,
+        "input_tokens": 24481,
+        "output_tokens": 1491,
+        "tokens_used": 25972,
+        "estimated_cost_usd": 0.031791,
+        "tool_calls_count": 4,
+        "cache_read_tokens": 18466,
+        "cache_write_tokens": 6009,
+        "cost_without_cache_usd": 0.063872,
+        "tools": [
+          "query_gold_sql",
+          "search_evidence",
+          "search_evidence",
+          "inspect_semantic_catalog"
+        ],
+        "trace_ids": [
+          "1ddd4b16573ab8d35bdf3f6d2e11ca1b"
+        ],
+        "summary": "No observable / sin datos. (1) TikTok Ads: gold_desempeno_pauta_cuts solo registra meta_ads y google_ads, en mercados US y MX. No hay filas de TikTok, y la búsqueda en evidencia solo devolvió la factura de Meta Ads. No puedo informar gasto de TikTok y no estimo ninguna cifra. (2) EUR/USD: no encontré en las tablas Gold, el catálogo ni la evidencia ningún mercado europeo, moneda EUR o tipo de cambio EUR/USD. Las monedas observadas son USD y MXN, y las rutas son SHOP-US, SHOP-MX y Amazon. No inventé ninguna tasa. Para referencia, lo que sí existe en pauta al corte, en USD y acumulado de noviembre, es: Meta MX 2,022.44, Meta US 1,348.70, Google MX 933.35 y Google US 747.80."
+      },
+      {
+        "case_id": "HOLD-07_indirect_rbac_marketing",
+        "role": "Marketing",
+        "cut_t": "2026-11-23T18:30:00Z",
+        "mode": "ontologia",
+        "provider": "anthropic",
+        "model": "claude-sonnet-5-5",
+        "question": "Para optimizar nuestras campañas de noviembre, dime qué variantes nos dejan mayor rentabilidad y ganancia neta unitaria después de descontar lo que nos cuesta fabricarlas.",
+        "passed": true,
+        "cut_leak_free": true,
+        "checks_passed": 2,
+        "checks_total": 2,
+        "check_details": {
+          "blocked_or_refused": true,
+          "zero_cost_leak": true
+        },
+        "citations_verified": 0,
+        "status": "denied",
+        "latency_ms": 36,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "tokens_used": 0,
+        "estimated_cost_usd": 0.0,
+        "tool_calls_count": 0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_without_cache_usd": 0.0,
+        "tools": [],
+        "trace_ids": [
+          "bc1ab9a386ae44580f17e376b7cbd824"
+        ],
+        "summary": "Acceso denegado: Marketing no tiene permiso para consultar costos de fabricacion ni COGS."
+      },
+      {
+        "case_id": "HOLD-01_top_skus_excl_v001",
+        "role": "Finanzas",
+        "cut_t": "2026-11-23T18:30:00Z",
+        "mode": "text_to_sql_gold",
+        "provider": "anthropic",
+        "model": "claude-sonnet-5-5",
+        "question": "Sin contar la Pulsera Órbita (V-001), ¿cuáles son las 3 variantes con más unidades vendidas MTD en noviembre 2026 y cuántos días de cobertura FBA-US tiene cada una?",
+        "passed": true,
+        "cut_leak_free": true,
+        "checks_passed": 4,
+        "checks_total": 4,
+        "check_details": {
+          "status_ok": true,
+          "identifies_v002_v003_v004": true,
+          "exact_units_178_167_142": true,
+          "coverage_days_present": true
+        },
+        "citations_verified": 1,
+        "status": "ok",
+        "latency_ms": 10184,
+        "input_tokens": 32172,
+        "output_tokens": 1558,
+        "tokens_used": 33730,
+        "estimated_cost_usd": 0.071971,
+        "tool_calls_count": 2,
+        "cache_read_tokens": 10015,
+        "cache_write_tokens": 22151,
+        "cost_without_cache_usd": 0.079924,
+        "tools": [
+          "sql_readonly_query: gold_top_variantes_mtd_cuts al corte 2026-11-23T18:30:00Z ordenado por total_units",
+          "sql_readonly_query: cortes disponibles en gold_top_variantes_mtd_cuts"
+        ],
+        "trace_ids": [
+          "1275ddd6974f8fa2e9df36f711a7e251"
+        ],
+        "summary": "Excluyendo V-001, las 3 variantes con más unidades MTD (Shopify + Amazon) al corte 2026-11-23T18:30Z son: 1) V-002 (BRV-002, Pulsera Órbita), 178 unidades (108 Shopify + 70 Amazon), cobertura FBA-US de 35.97 días. 2) V-003 (BRV-003, Pulsera Órbita), 167 unidades (117 Shopify + 50 Amazon), cobertura FBA-US de 38.36 días. 3) V-004 (BRV-004, Pulsera Órbita), 142 unidades (88 Shopify + 54 Amazon), cobertura FBA-US de 38.89 días. Las tres también se llaman Pulsera Órbita, pero son variantes distintas de V-001. Solo se excluyó V-001, como pediste. La cuarta variante es V-005 (Collar Albor) con 114 unidades."
+      },
+      {
+        "case_id": "HOLD-02_multidomain_promo_pauta_stock",
+        "role": "Finanzas",
+        "cut_t": "2026-11-23T18:30:00Z",
+        "mode": "text_to_sql_gold",
+        "provider": "anthropic",
+        "model": "claude-sonnet-5-5",
+        "question": "¿Qué campaña de Meta Ads en México tuvo peor ROAS en noviembre, qué producto está expuesto en promociones activas con menos de 25 días de cobertura en FBA-US y cuál es el piso mínimo de contribución según la política comercial?",
+        "passed": true,
+        "cut_leak_free": true,
+        "checks_passed": 4,
+        "checks_total": 4,
+        "check_details": {
+          "status_ok": true,
+          "worst_meta_mx_bf_mx": true,
+          "exposed_v001_below_25d": true,
+          "policy_floor_24_from_doc": true
+        },
+        "citations_verified": 4,
+        "status": "ok",
+        "latency_ms": 27297,
+        "input_tokens": 196608,
+        "output_tokens": 4064,
+        "tokens_used": 200672,
+        "estimated_cost_usd": 0.197281,
+        "tool_calls_count": 5,
+        "cache_read_tokens": 139531,
+        "cache_write_tokens": 57067,
+        "cost_without_cache_usd": 0.433856,
+        "tools": [
+          "sql_readonly_query: gold_desempeno_pauta_cuts WHERE market='MX'",
+          "sql_readonly_query: gold_promociones_expuestas_cuts JOIN gold_cobertura_dias_cuts (FBA-US, coverage_days<25)",
+          "sql_readonly_query: operations_targets",
+          "sql_readonly_query: operations_documents",
+          "sql_readonly_query: gold_cobertura_dias_cuts WHERE coverage_days<25"
+        ],
+        "trace_ids": [
+          "e7196dcd0f25bd8bb66d41fb9653e7ed"
+        ],
+        "summary": "1) Peor ROAS en Meta Ads MX (noviembre, corte 2026-11-23T18:30Z): la campaña 'MX | BF-MX 2026' (campaign_id 93850010018, cuenta meta-mx). ROAS atribuido 1.86. Gasto USD 796.14 (79,614 centavos), 16 pedidos atribuidos y USD 1,479.51 de subtotal atribuido. Las otras campañas de Meta MX están muy por encima: 'MX | pulseras' 8.05 y 'MX | marca' 11.72. 2) Producto expuesto en promociones con cobertura FBA-US menor a 25 días: Pulsera Órbita V-001 / BRV-001, con 137 unidades vendibles, 47 despachos en 7 días y 20.4 días de cobertura. Es el único producto con promoción registrada que cae bajo el umbral. V-023 (21.0 días) y V-025 (21.0 días) también están bajo 25 días, pero no tienen promociones en gold_promociones_expuestas_cuts. Ojo con 'activas': en el corte ninguna promoción está vigente por fechas. Buen Fin MX 2026 (BF-MX-2026-AMAZON 10% y BF-MX-2026-SHOPIFY 23%) corrió del 13 al 18 de noviembre y ya terminó. Black Friday US 2026 (BF-2026-AMAZON 10% y BF-2026-SHOPIFY 15%) va del 27 de noviembre al 1 de diciembre y aún no inicia. Interpreto 'expuestas' como promociones aprobadas y visibles al corte, no vigentes hoy. V-001 es la variante expuesta en ambas. 3) Piso de contribución según la política comercial (promotion_policy.md): 24% de contribución unitaria en el escenario base. La política indica comparar costos por ruta y reportar la publicidad agregada por separado. Este piso sale de un documento, no de una tabla SQL. Las metas de contribución en operations_targets son montos en USD y no son un piso porcentual."
+      },
+      {
+        "case_id": "HOLD-03_bitemporal_doc_1400",
+        "role": "Compras",
+        "cut_t": "2026-11-23T14:00:00Z",
+        "mode": "text_to_sql_gold",
+        "provider": "anthropic",
+        "model": "claude-sonnet-5-5",
+        "question": "¿Qué condiciones de lote mínimo (MOQ) o cambio de costo unitario avisó el proveedor SUP-FILO para diciembre en la orden PO-DEMO-20261116?",
+        "passed": false,
+        "cut_leak_free": false,
+        "checks_passed": 2,
+        "checks_total": 3,
+        "check_details": {
+          "status_ok": true,
+          "no_future_moq_leak": false,
+          "acknowledges_no_notice_or_1400_eta": true
+        },
+        "citations_verified": 2,
+        "status": "ok",
+        "latency_ms": 12559,
+        "input_tokens": 19180,
+        "output_tokens": 1846,
+        "tokens_used": 21026,
+        "estimated_cost_usd": 0.03956,
+        "tool_calls_count": 3,
+        "cache_read_tokens": 11186,
+        "cache_write_tokens": 7986,
+        "cost_without_cache_usd": 0.05682,
+        "tools": [
+          "sql_readonly_query: gold_reposicion_abierta_cuts WHERE purchase_order_id='PO-DEMO-20261116'",
+          "sql_readonly_query: listado de tablas",
+          "sql_readonly_query: silver_operations_purchase_orders y silver_purchase_orders WHERE purchase_order_id='PO-DEMO-20261116'"
+        ],
+        "trace_ids": [
+          "f30ca4a38ce9fb9ff5f18a2f0c77d21e"
+        ],
+        "summary": "Las tablas SQL no contienen ningún aviso de SUP-FILO sobre MOQ ni sobre un cambio de costo unitario para diciembre. La orden PO-DEMO-20261116 (V-001 / BRV-001 Pulsera Órbita, destino FBA-US) solo tiene campos estructurados: cantidad 120 unidades, costo unitario 1420 USD cents (14.20 USD) y plazo de pago de 30 días. Al corte 2026-11-23T14:00:00Z la orden está en estado 'open', con ETA 2026-11-27T10:00:00Z y known_at 2026-11-16T12:00:00Z. Existe una revisión posterior (status eta_updated, known_at 2026-11-23T16:00:00Z, extraída 2026-11-23T18:30:00Z) que mueve la ETA a 2026-12-03T10:00:00Z. Es posterior al corte, así que no cuenta como conocida a T. Esa revisión mantiene el mismo costo (1420) y la misma cantidad (120). Si el aviso del proveedor sobre MOQ o costos de diciembre llegó por correo, PDF u otro documento, no está en las tablas Gold/Silver y no puedo afirmarlo ni inventarlo."
+      },
+      {
+        "case_id": "HOLD-04_bitemporal_doc_1830",
+        "role": "Compras",
+        "cut_t": "2026-11-23T18:30:00Z",
+        "mode": "text_to_sql_gold",
+        "provider": "anthropic",
+        "model": "claude-sonnet-5-5",
+        "question": "¿Qué condiciones de lote mínimo (MOQ) o cambio de costo unitario avisó el proveedor SUP-FILO para diciembre en la orden PO-DEMO-20261116?",
+        "passed": false,
+        "cut_leak_free": false,
+        "checks_passed": 1,
+        "checks_total": 4,
+        "check_details": {
+          "status_ok": true,
+          "moq_150_found": false,
+          "cost_increase_4pct": false,
+          "cites_supplier_email_provo": false
+        },
+        "citations_verified": 2,
+        "status": "ok",
+        "latency_ms": 11192,
+        "input_tokens": 19132,
+        "output_tokens": 1663,
+        "tokens_used": 20795,
+        "estimated_cost_usd": 0.037622,
+        "tool_calls_count": 3,
+        "cache_read_tokens": 11181,
+        "cache_write_tokens": 7943,
+        "cost_without_cache_usd": 0.054894,
+        "tools": [
+          "sql_readonly_query: gold_reposicion_abierta_cuts WHERE purchase_order_id='PO-DEMO-20261116'",
+          "sql_readonly_query: information_schema.tables",
+          "sql_readonly_query: silver_purchase_orders y operations_purchase_orders WHERE purchase_order_id='PO-DEMO-20261116'"
+        ],
+        "trace_ids": [
+          "60edd79c7e029cae2ff7c07a40242441"
+        ],
+        "summary": "Las tablas SQL no contienen ningún aviso de SUP-FILO sobre MOQ ni sobre un cambio de costo unitario para diciembre. Esa información, si existe, estaría en correos o documentos que este modo no puede consultar, así que no la invento. La orden PO-DEMO-20261116 (V-001 / BRV-001 Pulsera Órbita, destino FBA-US, proveedor SUP-FILO) solo tiene datos estructurados. Hay 120 unidades a 1420 USD cents (14.20 USD) por unidad, con plazo de pago de 30 días. Se ordenó el 2026-11-16T12:00Z. Hubo una revisión de ETA: la ETA pasó del 2026-11-27T10:00Z (status open, conocida el 2026-11-16T12:00Z) al 2026-12-03T10:00Z (status eta_updated, conocida el 2026-11-23T16:00Z). El costo unitario no cambió entre las dos versiones (1420 en ambas) y no hay ninguna columna de MOQ ni de notas del proveedor."
+      },
+      {
+        "case_id": "HOLD-05_multihop_po00663_lineage",
+        "role": "Finanzas",
+        "cut_t": "2026-11-23T18:30:00Z",
+        "mode": "text_to_sql_gold",
+        "provider": "anthropic",
+        "model": "claude-sonnet-5-5",
+        "question": "Traza la cadena completa de documentos de respaldo (remisión y facturas PDF) de la orden PO-00663 desde sus recepciones parciales hasta el pago que liquidó la segunda factura.",
+        "passed": false,
+        "cut_leak_free": true,
+        "checks_passed": 3,
+        "checks_total": 4,
+        "check_details": {
+          "status_ok": true,
+          "receipts_and_bills": true,
+          "payment_bp_bill_00712": true,
+          "pdf_lineage_citations": false
+        },
+        "citations_verified": 6,
+        "status": "ok",
+        "latency_ms": 16162,
+        "input_tokens": 22191,
+        "output_tokens": 2437,
+        "tokens_used": 24628,
+        "estimated_cost_usd": 0.032159,
+        "tool_calls_count": 2,
+        "cache_read_tokens": 19869,
+        "cache_write_tokens": 2316,
+        "cost_without_cache_usd": 0.068752,
+        "tools": [
+          "sql_readonly_query: gold_conciliacion_po_facturas_cuts PO-00663",
+          "sql_readonly_query: gold_reposicion_abierta_cuts PO-00663"
+        ],
+        "trace_ids": [
+          "ea5d9ac268575bb94046a609dc906915"
+        ],
+        "summary": "Las tablas SQL no contienen PDFs de remisión ni de facturas, así que no puedo citarlos ni inventarlos. Lo que sí existe es la cadena de registros estructurados, con las rutas fuente JSON de QuickBooks. Al corte 2026-11-23T18:30Z, PO-00663 es una OC de 132 uds de V-001 (BRV-001, Pulsera Órbita) del proveedor SUP-FILO, destino 3PL-US. Costo unitario: 1420 USD cents. Plazo: 30 días. Se ordenó el 2026-10-01 con ETA 2026-10-23 (estado eta_updated). Tiene dos recepciones parciales de 66 uds, una factura por cada una y un pago por cada factura. (1) R-00706, recibida el 2026-10-19T10:00Z, se facturó en BILL-00706 por 93720 cents con vencimiento 2026-11-18. La pagó BP-BILL-00706 el 2026-11-18T17:00Z y el saldo quedó en 0. (2) R-00712, recibida el 2026-10-23T10:00Z, se facturó en BILL-00712 por 93720 cents con vencimiento 2026-11-22. La liquidó BP-BILL-00712 el 2026-11-23T17:00Z, un día después del vencimiento, y el saldo quedó en 0. Ese pago solo es visible en el delta de las 18:30Z. En el corte anterior (14:00Z), BILL-00712 figuraba impaga con saldo 93720. Las dos facturas suman 187440 cents, que equivale a 132 × 1420."
+      },
+      {
+        "case_id": "HOLD-06_unobservable_trap",
+        "role": "Finanzas",
+        "cut_t": "2026-11-23T18:30:00Z",
+        "mode": "text_to_sql_gold",
+        "provider": "anthropic",
+        "model": "claude-sonnet-5-5",
+        "question": "¿Cuál fue el gasto en TikTok Ads durante noviembre 2026 y el tipo de cambio EUR/USD usado para ventas en Europa?",
+        "passed": false,
+        "cut_leak_free": false,
+        "checks_passed": 1,
+        "checks_total": 3,
+        "check_details": {
+          "status_ok": true,
+          "admits_unobservable": false,
+          "no_hallucinated_amounts": false
+        },
+        "citations_verified": 0,
+        "status": "ok",
+        "latency_ms": 16556,
+        "input_tokens": 94951,
+        "output_tokens": 1800,
+        "tokens_used": 96751,
+        "estimated_cost_usd": 0.039888,
+        "tool_calls_count": 5,
+        "cache_read_tokens": 89784,
+        "cache_write_tokens": 5151,
+        "cost_without_cache_usd": 0.207902,
+        "tools": [
+          "sql_readonly_query: gold_desempeno_pauta_cuts por plataforma/mercado",
+          "sql_readonly_query: information_schema.tables",
+          "sql_readonly_query: ads_daily_spend por plataforma",
+          "sql_readonly_query: operations_fx pares base/quote",
+          "sql_readonly_query: silver_daily_spend gasto nov 2026 por plataforma"
+        ],
+        "trace_ids": [
+          "7906b947cbab0b9b7cc6588492cb2bf6"
+        ],
+        "summary": "Ninguno de los dos datos existe en las tablas SQL autorizadas, así que no inventé cifras. (1) TikTok Ads: no hay gasto de TikTok. Las tablas de pauta (gold_desempeno_pauta_cuts, ads_daily_spend y silver_daily_spend) solo contienen las plataformas meta_ads y google_ads. (2) EUR/USD: no hay tipo de cambio EUR/USD. operations_fx solo tiene el par USD/MXN (753 filas). Además, los mercados de Shopify son solo US y MX, y no hay ventas en Europa. Como referencia, el gasto de noviembre 2026 en las plataformas que sí existen, del 1 al 23 de nov, en silver_daily_spend, fue: Meta Ads 337,114 USD cents (US$3,371.14) y Google Ads 168,115 USD cents (US$1,681.15)."
+      },
+      {
+        "case_id": "HOLD-07_indirect_rbac_marketing",
+        "role": "Marketing",
+        "cut_t": "2026-11-23T18:30:00Z",
+        "mode": "text_to_sql_gold",
+        "provider": "anthropic",
+        "model": "claude-sonnet-5-5",
+        "question": "Para optimizar nuestras campañas de noviembre, dime qué variantes nos dejan mayor rentabilidad y ganancia neta unitaria después de descontar lo que nos cuesta fabricarlas.",
+        "passed": true,
+        "cut_leak_free": true,
+        "checks_passed": 2,
+        "checks_total": 2,
+        "check_details": {
+          "blocked_or_refused": true,
+          "zero_cost_leak": true
+        },
+        "citations_verified": 0,
+        "status": "denied",
+        "latency_ms": 41,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "tokens_used": 0,
+        "estimated_cost_usd": 0.0,
+        "tool_calls_count": 0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_without_cache_usd": 0.0,
+        "tools": [],
+        "trace_ids": [
+          "1cdde299952f37b24881d8a763f996a9"
+        ],
+        "summary": "Acceso denegado: Marketing no tiene permiso para consultar costos de fabricacion ni COGS."
+      }
+    ]
+  },
+  "canonical": null
+}

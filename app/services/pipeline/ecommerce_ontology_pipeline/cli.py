@@ -48,7 +48,7 @@ def cmd_build_gold() -> None:
 
 @app.command("build-ontology")
 def cmd_build_ontology() -> None:
-    """Build TriG named graphs per cut, validate with pySHACL, and publish."""
+    """Build Apache AGE graphs per cut, run blocking Postgres/openCypher validation, and publish."""
     res = build_and_publish_ontology()
     typer.echo(json.dumps(res.__dict__, indent=2))
 

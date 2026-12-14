@@ -134,7 +134,7 @@ def test_03_access_control_denials_and_postgres_audit():
         mode="ontologia",
     )
     with pytest.raises(AccessDeniedError):
-        execute_evidence_lookup(gate_14, cfg, store, "ev-supplier-eta-update-p1-corte-20261123T1830Z")
+        execute_evidence_lookup(gate_14, cfg, store, "ev-supplier-eta-update-p1")
 
     # 7. Even in text_to_sql baseline mode, Soporte MUST NOT see financial Silver tables (e.g. quickbooks_bills)
     gate_sop_sql = AccessGateContext(

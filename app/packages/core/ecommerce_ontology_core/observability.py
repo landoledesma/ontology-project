@@ -10,9 +10,11 @@ from typing import Any, Iterator
 
 import httpx
 
+from ecommerce_ontology_core.pricing import langfuse_custom_model_definitions
 from ecommerce_ontology_core.settings import Settings, get_settings
 
 _CONFIGURED_SIGNATURE: str | None = None
+_PRICING_SYNCED_SIGNATURE: str | None = None
 _TRACER_PROVIDER: Any = None
 
 _TRACE_ATTRS_CTX: ContextVar[dict[str, Any] | None] = ContextVar("ecom_ontology_langfuse_trace_attrs", default=None)
@@ -141,7 +143,89 @@ def configure_observability(settings: Settings | None = None) -> bool:
 
     _TRACER_PROVIDER = provider
     _CONFIGURED_SIGNATURE = sig
+    if pk and sk:
+        ensure_langfuse_model_pricing(cfg)
     return True
+
+
+def ensure_langfuse_model_pricing(
+    settings: Settings | None = None,
+    *,
+    force: bool = False,
+) -> dict[str, Any]:
+    """Idempotently register Claude 5.5 custom model pricing tiers in Langfuse via /api/public/models.
+
+    Ensures Langfuse natively calculates USD costs (including prompt cache reads/writes) for
+    claude-haiku-5-5, claude-sonnet-5-5, and claude-opus-5-5 without manual UI setup.
+    """
+    global _PRICING_SYNCED_SIGNATURE
+    cfg = settings or get_settings()
+    auth = _langfuse_auth_headers(cfg)
+    if auth is None:
+        return {"configured": False, "created": [], "existing": [], "errors": []}
+
+    base_host, headers = auth
+    sig = f"{base_host}:{cfg.langfuse_public_key.strip()}"
+    if not force and _PRICING_SYNCED_SIGNATURE == sig:
+        return {"configured": True, "skipped": True, "created": [], "existing": [], "errors": []}
+
+    existing_custom: set[str] = set()
+    errors: list[str] = []
+    try:
+        page = 1
+        while True:
+            resp = httpx.get(
+                f"{base_host}/api/public/models",
+                params={"limit": 100, "page": page},
+                headers=headers,
+                timeout=8.0,
+            )
+            if resp.status_code != 200:
+                errors.append(f"GET /api/public/models -> {resp.status_code}")
+                break
+            body = resp.json()
+            for item in body.get("data", []):
+                if not item.get("isLangfuseManaged", True):
+                    name = str(item.get("modelName") or "").strip().lower()
+                    if name:
+                        existing_custom.add(name)
+            total_pages = int((body.get("meta") or {}).get("totalPages") or 1)
+            if page >= total_pages:
+                break
+            page += 1
+    except Exception as exc:
+        return {"configured": True, "created": [], "existing": [], "errors": [str(exc)[:240]]}
+
+    created: list[str] = []
+    already_present: list[str] = []
+    json_headers = {**headers, "Content-Type": "application/json"}
+    for spec in langfuse_custom_model_definitions():
+        mname = str(spec["modelName"])
+        if mname.lower() in existing_custom:
+            already_present.append(mname)
+            continue
+        try:
+            r_post = httpx.post(
+                f"{base_host}/api/public/models",
+                headers=json_headers,
+                json=spec,
+                timeout=8.0,
+            )
+            if 200 <= r_post.status_code < 300:
+                created.append(mname)
+            else:
+                errors.append(f"POST {mname} -> {r_post.status_code}: {r_post.text[:220]}")
+        except Exception as exc:
+            errors.append(f"POST {mname} -> {str(exc)[:220]}")
+
+    if not errors:
+        _PRICING_SYNCED_SIGNATURE = sig
+    return {
+        "configured": True,
+        "created": created,
+        "existing": already_present,
+        "errors": errors,
+    }
 
 
 @dataclass
